@@ -13,3 +13,5 @@ prefs = ["calendar.graph.enabled=true"]
 ["test_graphSharedCalendar.js"]
 
 ["test_modifyDeleteEvent.js"]
+
+["test_recurrence.js"]

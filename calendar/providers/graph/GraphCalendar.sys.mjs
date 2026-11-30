@@ -6,6 +6,8 @@ import { cal } from "resource:///modules/calendar/calUtils.sys.mjs";
 import { CalAttendee } from "resource:///modules/CalAttendee.sys.mjs";
 import { CalEvent } from "resource:///modules/CalEvent.sys.mjs";
 import { MailServices } from "resource:///modules/MailServices.sys.mjs";
+import { CalRecurrenceInfo } from "resource:///modules/CalRecurrenceInfo.sys.mjs";
+import { graphRecurrenceToRule, onDayOf } from "resource:///modules/GraphRecurrence.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
@@ -115,6 +117,75 @@ function graphEventFields(item) {
 }
 
 /**
+ * Set the properties of an event (or an exception of a recurring event) from
+ * the data reported by the sync.
+ *
+ * @param {calIEvent} event - A mutable event.
+ * @param {object} details - The values passed to `onEventPresent()`.
+ */
+function applyEventDetails(event, details) {
+  event.title = details.title;
+  event.startDate = graphDateTime(details.startDateTime, details.startTimeZone);
+  event.endDate = graphDateTime(details.endDateTime, details.endTimeZone);
+  if (details.isAllDay) {
+    event.startDate = toAllDayDate(event.startDate);
+    event.endDate = toAllDayDate(event.endDate);
+  }
+
+  event.setProperty("LOCATION", details.location || null);
+  if (details.descriptionIsHtml) {
+    event.descriptionHTML = details.description || null;
+  } else {
+    event.descriptionText = details.description || null;
+  }
+
+  const { attendeeEmailAddresses, attendeeCommonNames, attendeeResponseStatuses, attendeeTypes } =
+    details;
+  if (
+    ![attendeeCommonNames, attendeeResponseStatuses, attendeeTypes].every(
+      a => a.length === attendeeEmailAddresses.length
+    )
+  ) {
+    throw new Components.Exception("Attendee data length mismatch", Cr.NS_ERROR_UNEXPECTED);
+  }
+
+  event.removeAllAttendees();
+
+  for (const [email, commonName, status, type] of Iterator.zip([
+    attendeeEmailAddresses,
+    attendeeCommonNames,
+    attendeeResponseStatuses,
+    attendeeTypes,
+  ])) {
+    const newAttendee = new CalAttendee();
+    newAttendee.id = email;
+    newAttendee.commonName = commonName;
+    newAttendee.role = mapGraphType(type);
+    newAttendee.participationStatus = mapGraphResponseStatus(status);
+    event.addAttendee(newAttendee);
+  }
+}
+
+/**
+ * Get the recurrence ID of the occurrence an exception replaces.
+ *
+ * @param {string} originalStart - The Graph `originalStart` of the exception,
+ *   a date and time with offset.
+ * @param {calIDateTime} seriesStart - The start of the series master.
+ * @returns {calIDateTime} The original start in the time zone of the series,
+ *   or as a date for an all-day series.
+ */
+function graphRecurrenceId(originalStart, seriesStart) {
+  const utc = graphDateTime(originalStart, "UTC");
+  if (seriesStart.isDate) {
+    // All-day occurrences start at midnight in the time zone the series was
+    // created in, which is not kept; assume it is the user's.
+    return toAllDayDate(utc.getInTimezone(cal.dtz.defaultTimezone));
+  }
+  return utc.getInTimezone(seriesStart.timezone);
+}
+
+/**
  * Metadata key under which the delta sync state token is stored.
  *
  * The properties a delta sync returns are fixed by the `$select` of its first
@@ -123,12 +194,12 @@ function graphEventFields(item) {
  * selection start over with a full sync instead of never receiving the new
  * properties.
  */
-const SYNC_TOKEN_METADATA_KEY = "graph-sync-state-token-v2";
+const SYNC_TOKEN_METADATA_KEY = "graph-sync-state-token-v3";
 
 /**
  * Metadata keys of sync state tokens from earlier property selections.
  */
-const OBSOLETE_SYNC_TOKEN_METADATA_KEYS = ["graph-sync-state-token"];
+const OBSOLETE_SYNC_TOKEN_METADATA_KEYS = ["graph-sync-state-token", "graph-sync-state-token-v2"];
 
 /**
  * GraphCalendar class implementing calICalendar
@@ -572,6 +643,12 @@ class EventSyncListener extends cal.data.OperationGroup {
    * @param {string} description - The event body, or empty.
    * @param {boolean} descriptionIsHtml - Whether `description` is HTML.
    * @param {boolean} isAllDay
+   * @param {string} eventType - The Graph event type.
+   * @param {string} seriesMasterId - For an exception, the ID of its series.
+   * @param {string} originalStart - For an exception, the start of the
+   *   occurrence it replaces.
+   * @param {string} recurrence - For a series master, the JSON of its
+   *   recurrence, or empty.
    * @param {string[]} attendeeEmailAddresses
    * @param {string[]} attendeeCommonNames
    * @param {string[]} attendeeResponseStatuses
@@ -588,53 +665,61 @@ class EventSyncListener extends cal.data.OperationGroup {
     description,
     descriptionIsHtml,
     isAllDay,
+    eventType,
+    seriesMasterId,
+    originalStart,
+    recurrence,
     attendeeEmailAddresses,
     attendeeCommonNames,
     attendeeResponseStatuses,
     attendeeTypes
   ) {
+    const details = {
+      title,
+      startDateTime,
+      endDateTime,
+      startTimeZone,
+      endTimeZone,
+      location,
+      description,
+      descriptionIsHtml,
+      isAllDay,
+      attendeeEmailAddresses,
+      attendeeCommonNames,
+      attendeeResponseStatuses,
+      attendeeTypes,
+    };
+
+    if (eventType == "occurrence") {
+      // Unmodified occurrences are fully described by their series.
+      return;
+    }
+    if (eventType == "exception") {
+      this.#queueChange(() => this.#applyException(seriesMasterId, originalStart, details));
+      return;
+    }
+
     this.#presentIds.add(id);
     this.#queueChange(async () => {
       const oldEvent = await this.#calendar.backingCalendar.getItem(id);
       const newEvent = oldEvent?.clone() ?? new CalEvent();
       newEvent.id = id;
-      newEvent.title = title;
-      newEvent.startDate = graphDateTime(startDateTime, startTimeZone);
-      newEvent.endDate = graphDateTime(endDateTime, endTimeZone);
-      if (isAllDay) {
-        newEvent.startDate = toAllDayDate(newEvent.startDate);
-        newEvent.endDate = toAllDayDate(newEvent.endDate);
-      }
+      applyEventDetails(newEvent, details);
 
-      newEvent.setProperty("LOCATION", location || null);
-      if (descriptionIsHtml) {
-        newEvent.descriptionHTML = description || null;
-      } else {
-        newEvent.descriptionText = description || null;
-      }
-
-      if (
-        ![attendeeCommonNames, attendeeResponseStatuses, attendeeTypes].every(
-          a => a.length === attendeeEmailAddresses.length
-        )
-      ) {
-        throw new Components.Exception("Attendee data length mismatch", Cr.NS_ERROR_UNEXPECTED);
-      }
-
-      newEvent.removeAllAttendees();
-
-      for (const [email, commonName, status, type] of Iterator.zip([
-        attendeeEmailAddresses,
-        attendeeCommonNames,
-        attendeeResponseStatuses,
-        attendeeTypes,
-      ])) {
-        const newAttendee = new CalAttendee();
-        newAttendee.id = email;
-        newAttendee.commonName = commonName;
-        newAttendee.role = mapGraphType(type);
-        newAttendee.participationStatus = mapGraphResponseStatus(status);
-        newEvent.addAttendee(newAttendee);
+      // The recurrence is rebuilt from scratch: the exceptions and cancelled
+      // occurrences of a series are reported again after its master.
+      newEvent.recurrenceInfo = null;
+      if (eventType == "seriesMaster" && recurrence) {
+        try {
+          const recurrenceInfo = new CalRecurrenceInfo(newEvent);
+          recurrenceInfo.appendRecurrenceItem(
+            graphRecurrenceToRule(JSON.parse(recurrence), newEvent.startDate)
+          );
+          newEvent.recurrenceInfo = recurrenceInfo;
+        } catch (error) {
+          // Rather show the first occurrence than nothing at all.
+          lazy.log.warn(`Unsupported recurrence of Graph event ${id}: ${recurrence}`, error);
+        }
       }
 
       if (oldEvent) {
@@ -642,6 +727,54 @@ class EventSyncListener extends cal.data.OperationGroup {
       } else {
         await this.#calendar.backingCalendar.addItem(newEvent);
       }
+    });
+  }
+
+  /**
+   * Store an exception of a recurring series in its series master.
+   *
+   * @param {string} seriesMasterId
+   * @param {string} originalStart - The start of the occurrence the exception
+   *   replaces.
+   * @param {object} details - The properties of the exception, as passed to
+   *   `applyEventDetails()`.
+   */
+  async #applyException(seriesMasterId, originalStart, details) {
+    const oldParent = await this.#calendar.backingCalendar.getItem(seriesMasterId);
+    if (!oldParent?.recurrenceInfo) {
+      lazy.log.warn(`Exception of unknown recurring Graph event ${seriesMasterId}`);
+      return;
+    }
+    const newParent = oldParent.clone();
+    const recurrenceId = graphRecurrenceId(originalStart, newParent.startDate);
+    const exception = newParent.recurrenceInfo.getOccurrenceFor(recurrenceId).clone();
+    applyEventDetails(exception, details);
+    newParent.recurrenceInfo.modifyException(exception, true);
+    await this.#calendar.backingCalendar.modifyItem(newParent, oldParent);
+  }
+
+  /**
+   * Handle the cancelled occurrences of a recurring series.
+   *
+   * @param {string} seriesMasterId
+   * @param {string[]} originalStartDates - The days (YYYY-MM-DD) on which the
+   *   cancelled occurrences would have started.
+   */
+  onOccurrencesCancelled(seriesMasterId, originalStartDates) {
+    if (!originalStartDates.length) {
+      return;
+    }
+    this.#queueChange(async () => {
+      const oldParent = await this.#calendar.backingCalendar.getItem(seriesMasterId);
+      if (!oldParent?.recurrenceInfo) {
+        lazy.log.warn(`Cancelled occurrences of unknown recurring Graph event ${seriesMasterId}`);
+        return;
+      }
+      const newParent = oldParent.clone();
+      for (const day of originalStartDates) {
+        newParent.recurrenceInfo.removeOccurrenceAt(onDayOf(day, newParent.startDate));
+      }
+      await this.#calendar.backingCalendar.modifyItem(newParent, oldParent);
     });
   }
 

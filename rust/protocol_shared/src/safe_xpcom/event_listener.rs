@@ -27,6 +27,16 @@ pub struct CalendarEventData {
     /// Whether `description` is HTML rather than plain text.
     pub description_is_html: bool,
     pub is_all_day: bool,
+    /// The Graph event type, e.g. `seriesMaster` or `exception`.
+    pub event_type: String,
+    /// For an occurrence or exception, the ID of its series master, or an
+    /// empty string.
+    pub series_master_id: String,
+    /// For an occurrence or exception, the start of the occurrence it
+    /// replaces, or an empty string.
+    pub original_start: String,
+    /// For a series master, the JSON of its recurrence, or an empty string.
+    pub recurrence: String,
     pub attendee_email_addresses: Vec<String>,
     pub attendee_common_names: Vec<String>,
     pub attendee_response_statuses: Vec<String>,
@@ -44,6 +54,10 @@ impl SafeGraphCalendarEventListener {
         let end_time_zone = nsCString::from(data.end_time_zone);
         let location = nsCString::from(data.location);
         let description = nsCString::from(data.description);
+        let event_type = nsCString::from(data.event_type);
+        let series_master_id = nsCString::from(data.series_master_id);
+        let original_start = nsCString::from(data.original_start);
+        let recurrence = nsCString::from(data.recurrence);
         let attendee_email_addresses = into_xpcom_array(data.attendee_email_addresses);
         let attendee_common_names = into_xpcom_array(data.attendee_common_names);
         let attendee_response_statuses = into_xpcom_array(data.attendee_response_statuses);
@@ -62,6 +76,10 @@ impl SafeGraphCalendarEventListener {
                 &raw const *description,
                 data.description_is_html,
                 data.is_all_day,
+                &raw const *event_type,
+                &raw const *series_master_id,
+                &raw const *original_start,
+                &raw const *recurrence,
                 &raw const attendee_email_addresses,
                 &raw const attendee_common_names,
                 &raw const attendee_response_statuses,
@@ -76,6 +94,26 @@ impl SafeGraphCalendarEventListener {
         // SAFETY: We have converted all of the inputs into the appropriate
         // types to cross the Rust/C++ boundary.
         unsafe { self.0.OnEventDeleted(&raw const *id) }.to_result()
+    }
+
+    /// Convert types and forward to
+    /// [`IGraphCalendarEventListener::OnOccurrencesCancelled`].
+    pub fn on_occurrences_cancelled(
+        &self,
+        series_master_id: &str,
+        original_start_dates: Vec<String>,
+    ) -> Result<(), nsresult> {
+        let series_master_id = nsCString::from(series_master_id);
+        let original_start_dates = into_xpcom_array(original_start_dates);
+        // SAFETY: We have converted all of the inputs into the appropriate
+        // types to cross the Rust/C++ boundary.
+        unsafe {
+            self.0.OnOccurrencesCancelled(
+                &raw const *series_master_id,
+                &raw const original_start_dates,
+            )
+        }
+        .to_result()
     }
 
     /// Convert types and forward to [`IGraphCalendarEventListener::OnComplete`].

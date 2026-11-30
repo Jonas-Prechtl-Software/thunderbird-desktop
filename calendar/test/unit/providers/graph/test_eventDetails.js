@@ -210,18 +210,19 @@ add_task(async function testObsoleteSyncTokenIsDropped() {
     const graphCalendar = getGraphCalendar(calendar);
     const storage = graphCalendar.offlineStorage;
 
-    // A token stored before the synchronized properties were extended. Its
-    // delta link would never deliver locations or descriptions.
-    storage.setMetaData("graph-sync-state-token", "https://example.invalid/old-delta-link");
-    storage.deleteMetaData("graph-sync-state-token-v2");
+    // Tokens stored before the synchronized properties were extended. Their
+    // delta links would never deliver the new properties.
+    const obsoleteKeys = ["graph-sync-state-token", "graph-sync-state-token-v2"];
+    for (const key of obsoleteKeys) {
+      storage.setMetaData(key, "https://example.invalid/old-delta-link");
+    }
+    storage.deleteMetaData("graph-sync-state-token-v3");
     graphCalendar.offlineStorage = storage;
 
     Assert.equal(graphCalendar.syncStateToken, "", "an obsolete token should not be used");
-    Assert.equal(
-      storage.getMetaData("graph-sync-state-token"),
-      null,
-      "an obsolete token should be removed"
-    );
+    for (const key of obsoleteKeys) {
+      Assert.equal(storage.getMetaData(key), null, `the obsolete ${key} should be removed`);
+    }
   } finally {
     cal.manager.unregisterCalendar(calendar);
   }
