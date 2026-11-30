@@ -42,6 +42,15 @@ export class GraphServer extends MockServer {
   invalidateNextDeltaTokens = 0;
 
   /**
+   * The value of the `Authorization` header of the most recent request, or
+   * `null` if it carried none. Tests can assert on this to check which
+   * credentials (e.g. whose OAuth bearer token) a request was sent with.
+   *
+   * @type {?string}
+   */
+  lastAuthorizationValue = null;
+
+  /**
    * The mock HTTP server to use to handle Graph requests.
    *
    * @type {HttpServer}
@@ -290,8 +299,10 @@ export class GraphServer extends MockServer {
    */
   #dispatchResource(request, response) {
     // Try to read the value of the `Authorization` header.
+    this.lastAuthorizationValue = null;
     if (request.hasHeader("Authorization")) {
       const authorizationValue = request.getHeader("Authorization");
+      this.lastAuthorizationValue = authorizationValue;
 
       if (authorizationValue.startsWith("Basic ")) {
         const [username, password] = atob(
