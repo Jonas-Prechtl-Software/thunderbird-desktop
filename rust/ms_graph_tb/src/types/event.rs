@@ -12,6 +12,7 @@ use crate::types::calendar::{Calendar, CalendarSelection};
 use crate::types::date_time_time_zone::DateTimeTimeZone;
 use crate::types::importance::Importance;
 use crate::types::item_body::ItemBody;
+use crate::types::location::Location;
 use crate::types::outlook_item::{OutlookItem, OutlookItemSelection};
 use crate::types::recipient::Recipient;
 use crate::types::response_status::ResponseStatus;
@@ -42,6 +43,8 @@ pub enum EventSelection {
     IsOnlineMeeting,
     IsOrganizer,
     IsReminderOn,
+    Location,
+    Locations,
     OnlineMeetingUrl,
     Organizer,
     OriginalEndTimeZone,
@@ -126,6 +129,10 @@ pub struct Event {
     pub is_organizer: Option<Nullable<bool>>,
     #[doc = "Set to true if an alert is set to remind the user of the event."]
     pub is_reminder_on: Option<Nullable<bool>>,
+    #[doc = "The location of the event."]
+    pub location: Option<Location>,
+    #[doc = "The locations where the event is held or attended from.\n\n The location and locations properties always correspond with each other. If you update the location property, any prior locations in the locations collection are removed and replaced by the new location value."]
+    pub locations: Option<Vec<Location>>,
     #[doc = "A URL for an online meeting.\n\n The property is set only when an organizer specifies in Outlook that an event is an online meeting such as Skype. Read-only.To access the URL to join an online meeting, use joinUrl which is exposed via the onlineMeeting property of the event. The onlineMeetingUrl property will be deprecated in the future."]
     pub online_meeting_url: Option<Nullable<String>>,
     #[doc = "The organizer of the event."]

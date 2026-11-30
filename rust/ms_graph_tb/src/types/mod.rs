@@ -7,6 +7,7 @@
 pub mod attendee;
 pub mod attendee_base;
 pub mod attendee_type;
+pub mod body_type;
 pub mod calendar;
 pub mod calendar_collection_response;
 pub mod date_time_time_zone;
@@ -20,6 +21,7 @@ pub mod followup_flag_status;
 pub mod importance;
 pub mod internet_message_header;
 pub mod item_body;
+pub mod location;
 pub mod mail_folder;
 pub mod mail_folder_collection_response;
 pub mod mailbox_settings;

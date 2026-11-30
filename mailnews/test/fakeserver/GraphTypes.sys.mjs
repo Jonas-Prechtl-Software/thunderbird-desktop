@@ -149,13 +149,31 @@ export class GraphCalendarEvent {
    * @param {GraphDateTimeTimeZone} startDateTime
    * @param {GraphDateTimeTimeZone} endDateTime
    * @param {GraphCalendarAttendee[]} attendees
+   * @param {object} [details] - Further optional properties of the event.
+   * @param {string} [details.location] - Display name of the location.
+   * @param {{contentType: string, content: string}} [details.body]
+   * @param {boolean} [details.isAllDay]
    */
-  constructor(id, subject, startDateTime, endDateTime, attendees = []) {
+  constructor(
+    id,
+    subject,
+    startDateTime,
+    endDateTime,
+    attendees = [],
+    {
+      location = "",
+      body = { contentType: "text", content: "" },
+      isAllDay = false,
+    } = {}
+  ) {
     this.id = id;
     this.subject = subject;
     this.startDateTime = startDateTime;
     this.endDateTime = endDateTime;
     this.attendees = attendees;
+    this.location = location;
+    this.body = body;
+    this.isAllDay = isAllDay;
   }
 
   toJSON() {
@@ -166,6 +184,9 @@ export class GraphCalendarEvent {
       start: this.startDateTime,
       end: this.endDateTime,
       attendees: this.attendees.map(x => x.toJSON()),
+      location: { displayName: this.location },
+      body: this.body,
+      isAllDay: this.isAllDay,
     };
   }
 }

@@ -42,7 +42,93 @@ function graphDateTime(value, timeZone) {
   return date;
 }
 
-const SYNC_TOKEN_METADATA_KEY = "graph-sync-state-token";
+/**
+ * Turn the start or end of a Graph all-day event (midnight in some time zone)
+ * into a date-only value, which is how all-day events are represented in
+ * Thunderbird.
+ *
+ * @param {calIDateTime} date
+ * @returns {calIDateTime}
+ */
+function toAllDayDate(date) {
+  const allDay = date.clone();
+  allDay.isDate = true;
+  allDay.timezone = cal.dtz.floating;
+  return allDay;
+}
+
+/**
+ * Convert a Thunderbird date into the `dateTime` and `timeZone` values Graph
+ * expects.
+ *
+ * Graph has no date-only or floating values: an all-day event is midnight to
+ * midnight in a named time zone, and a floating time needs a time zone too.
+ * Both are therefore expressed in the user's default time zone.
+ *
+ * @param {calIDateTime} date
+ * @returns {{dateTime: string, timeZone: string}}
+ */
+function toGraphDateTime(date) {
+  if (date.isDate) {
+    const day = `${String(date.year).padStart(4, "0")}-${String(date.month + 1).padStart(
+      2,
+      "0"
+    )}-${String(date.day).padStart(2, "0")}`;
+    return { dateTime: `${day}T00:00:00`, timeZone: cal.dtz.defaultTimezone.tzid };
+  }
+  if (date.timezone.isFloating) {
+    return { dateTime: date.toString(), timeZone: cal.dtz.defaultTimezone.tzid };
+  }
+  return { dateTime: date.toString(), timeZone: date.timezone.toString() };
+}
+
+/**
+ * Collect the properties of an item that are written to the server when it
+ * is created or modified, in the argument order of
+ * `IGraphCalendarClient.createCalendarEvent()`/`updateCalendarEvent()`
+ * (after the IDs).
+ *
+ * @param {calIItemBase} item
+ * @returns {Array} title, start, start time zone, end, end time zone,
+ *   location, description, whether the description is HTML, and whether the
+ *   item is all-day.
+ */
+function graphEventFields(item) {
+  const start = toGraphDateTime(item.startDate);
+  const end = toGraphDateTime(item.endDate);
+  // Only send HTML if the item actually carries an HTML description; the
+  // `descriptionHTML` getter would otherwise upconvert the plain text.
+  const altrep = item.getPropertyParameter("DESCRIPTION", "ALTREP");
+  const hasHtml = !!altrep?.startsWith("data:text/html,");
+  const description = (hasHtml ? item.descriptionHTML : item.descriptionText) ?? "";
+  return [
+    item.title ?? "",
+    start.dateTime,
+    start.timeZone,
+    end.dateTime,
+    end.timeZone,
+    item.getProperty("LOCATION") ?? "",
+    description,
+    hasHtml,
+    item.startDate.isDate,
+  ];
+}
+
+/**
+ * Metadata key under which the delta sync state token is stored.
+ *
+ * The properties a delta sync returns are fixed by the `$select` of its first
+ * request and carried along in every delta link. Whenever that selection
+ * changes, the key is changed too, so that calendars synced with an older
+ * selection start over with a full sync instead of never receiving the new
+ * properties.
+ */
+const SYNC_TOKEN_METADATA_KEY = "graph-sync-state-token-v2";
+
+/**
+ * Metadata keys of sync state tokens from earlier property selections.
+ */
+const OBSOLETE_SYNC_TOKEN_METADATA_KEYS = ["graph-sync-state-token"];
 
 /**
  * GraphCalendar class implementing calICalendar
@@ -142,6 +228,11 @@ export class GraphCalendar extends cal.provider.BaseClass {
    */
   set offlineStorage(offlineStorage) {
     this.#offlineStorage = offlineStorage;
+    for (const key of OBSOLETE_SYNC_TOKEN_METADATA_KEYS) {
+      if (offlineStorage.getMetaData(key)) {
+        offlineStorage.deleteMetaData(key);
+      }
+    }
     this.#syncStateToken = offlineStorage.getMetaData(SYNC_TOKEN_METADATA_KEY) || "";
   }
 
@@ -215,15 +306,7 @@ export class GraphCalendar extends cal.provider.BaseClass {
   async addItem(item) {
     const newItem = item.clone();
     const listener = new GraphOperationListener();
-    this.#getClient().createCalendarEvent(
-      this.id,
-      newItem.title,
-      newItem.startDate.toString(),
-      newItem.startDate.timezone.toString(),
-      newItem.endDate.toString(),
-      newItem.endDate.timezone.toString(),
-      listener
-    );
+    this.#getClient().createCalendarEvent(this.id, ...graphEventFields(newItem), listener);
     const newIds = await listener.promise;
     if (newIds.length != 1) {
       throw new Components.Exception(
@@ -249,8 +332,9 @@ export class GraphCalendar extends cal.provider.BaseClass {
   /**
    * Modify an existing item.
    *
-   * Currently the title, start and end of the item are sent to the server;
-   * other changes are only kept locally until the next sync replaces them.
+   * The title, start, end, location and description of the item are sent to
+   * the server; other changes are only kept locally until the next sync
+   * replaces them.
    *
    * @param {calIItemBase} newItem - New item version
    * @param {calIItemBase} oldItem - Old item version
@@ -268,11 +352,7 @@ export class GraphCalendar extends cal.provider.BaseClass {
     this.#getClient().updateCalendarEvent(
       this.id,
       modifiedItem.id,
-      modifiedItem.title,
-      modifiedItem.startDate.toString(),
-      modifiedItem.startDate.timezone.toString(),
-      modifiedItem.endDate.toString(),
-      modifiedItem.endDate.timezone.toString(),
+      ...graphEventFields(modifiedItem),
       listener
     );
     await listener.promise;
@@ -366,7 +446,7 @@ export class GraphCalendar extends cal.provider.BaseClass {
     const client = MailServices.protocolClient
       .getClient("graph", this.location, this.username)
       .QueryInterface(Ci.IGraphCalendarClient);
-    const listener = new EventSyncListener(this);
+    const listener = new EventSyncListener(this, !this.syncStateToken);
     listener.addListener(changeLogListener);
     this.#syncOperation = listener;
     this.startBatch();
@@ -434,9 +514,30 @@ class EventSyncListener extends cal.data.OperationGroup {
    */
   #additionalListeners = new Set();
 
-  constructor(calendar) {
+  /**
+   * Whether this is a full sync (started without a sync state token), in which
+   * the server reports every event that exists rather than only changes.
+   *
+   * @type {boolean}
+   */
+  #isFullSync;
+
+  /**
+   * IDs of the events reported as present during a full sync.
+   *
+   * @type {Set<string>}
+   */
+  #presentIds = new Set();
+
+  /**
+   * @param {GraphCalendar} calendar
+   * @param {boolean} isFullSync - Whether the sync starts without a sync state
+   *   token.
+   */
+  constructor(calendar, isFullSync) {
     super();
     this.#calendar = calendar;
+    this.#isFullSync = isFullSync;
   }
 
   #queueChange(callback) {
@@ -467,6 +568,10 @@ class EventSyncListener extends cal.data.OperationGroup {
    * @param {string} endDateTime
    * @param {string} startTimeZone
    * @param {string} endTimeZone
+   * @param {string} location - Display name of the location, or empty.
+   * @param {string} description - The event body, or empty.
+   * @param {boolean} descriptionIsHtml - Whether `description` is HTML.
+   * @param {boolean} isAllDay
    * @param {string[]} attendeeEmailAddresses
    * @param {string[]} attendeeCommonNames
    * @param {string[]} attendeeResponseStatuses
@@ -479,11 +584,16 @@ class EventSyncListener extends cal.data.OperationGroup {
     endDateTime,
     startTimeZone,
     endTimeZone,
+    location,
+    description,
+    descriptionIsHtml,
+    isAllDay,
     attendeeEmailAddresses,
     attendeeCommonNames,
     attendeeResponseStatuses,
     attendeeTypes
   ) {
+    this.#presentIds.add(id);
     this.#queueChange(async () => {
       const oldEvent = await this.#calendar.backingCalendar.getItem(id);
       const newEvent = oldEvent?.clone() ?? new CalEvent();
@@ -491,6 +601,17 @@ class EventSyncListener extends cal.data.OperationGroup {
       newEvent.title = title;
       newEvent.startDate = graphDateTime(startDateTime, startTimeZone);
       newEvent.endDate = graphDateTime(endDateTime, endTimeZone);
+      if (isAllDay) {
+        newEvent.startDate = toAllDayDate(newEvent.startDate);
+        newEvent.endDate = toAllDayDate(newEvent.endDate);
+      }
+
+      newEvent.setProperty("LOCATION", location || null);
+      if (descriptionIsHtml) {
+        newEvent.descriptionHTML = description || null;
+      } else {
+        newEvent.descriptionText = description || null;
+      }
 
       if (
         ![attendeeCommonNames, attendeeResponseStatuses, attendeeTypes].every(
@@ -561,6 +682,9 @@ class EventSyncListener extends cal.data.OperationGroup {
       }
 
       if (Components.isSuccessCode(status)) {
+        if (this.#isFullSync) {
+          await this.#removeEventsNotPresent();
+        }
         if (!this.#nextSyncStateToken) {
           throw new Components.Exception(
             "Successful delta sync without a delta link",
@@ -592,6 +716,27 @@ class EventSyncListener extends cal.data.OperationGroup {
         listener.onResult(this, finalStatus);
       } catch (error) {
         lazy.log.error("Failed to notify Graph replay listener", error);
+      }
+    }
+  }
+
+  /**
+   * After a successful full sync, remove local events the server no longer
+   * has. A full sync only reports existing events, so events deleted on the
+   * server since the local copy was last updated (e.g. before an obsolete sync
+   * state token was dropped) would otherwise linger.
+   */
+  async #removeEventsNotPresent() {
+    const backingCalendar = this.#calendar.backingCalendar;
+    const localItems = await backingCalendar.getItemsAsArray(
+      Ci.calICalendar.ITEM_FILTER_TYPE_ALL,
+      0,
+      null,
+      null
+    );
+    for (const item of localItems) {
+      if (!this.#presentIds.has(item.id)) {
+        await backingCalendar.deleteItem(item);
       }
     }
   }

@@ -20,6 +20,13 @@ pub struct CalendarEventData {
     pub end_date_time: String,
     pub start_time_zone: String,
     pub end_time_zone: String,
+    /// The display name of the event's location, or an empty string.
+    pub location: String,
+    /// The event's body, or an empty string.
+    pub description: String,
+    /// Whether `description` is HTML rather than plain text.
+    pub description_is_html: bool,
+    pub is_all_day: bool,
     pub attendee_email_addresses: Vec<String>,
     pub attendee_common_names: Vec<String>,
     pub attendee_response_statuses: Vec<String>,
@@ -35,6 +42,8 @@ impl SafeGraphCalendarEventListener {
         let end_date_time = nsCString::from(data.end_date_time);
         let start_time_zone = nsCString::from(data.start_time_zone);
         let end_time_zone = nsCString::from(data.end_time_zone);
+        let location = nsCString::from(data.location);
+        let description = nsCString::from(data.description);
         let attendee_email_addresses = into_xpcom_array(data.attendee_email_addresses);
         let attendee_common_names = into_xpcom_array(data.attendee_common_names);
         let attendee_response_statuses = into_xpcom_array(data.attendee_response_statuses);
@@ -49,6 +58,10 @@ impl SafeGraphCalendarEventListener {
                 &raw const *end_date_time,
                 &raw const *start_time_zone,
                 &raw const *end_time_zone,
+                &raw const *location,
+                &raw const *description,
+                data.description_is_html,
+                data.is_all_day,
                 &raw const attendee_email_addresses,
                 &raw const attendee_common_names,
                 &raw const attendee_response_statuses,

@@ -1326,7 +1326,13 @@ export class GraphServer extends MockServer {
         dateTime: parsedReq.start.dateTime,
         timeZone: parsedReq.start.timeZone,
       },
-      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timeZone }
+      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timeZone },
+      [],
+      {
+        location: parsedReq.location?.displayName ?? "",
+        body: parsedReq.body ?? undefined,
+        isAllDay: parsedReq.isAllDay ?? false,
+      }
     );
 
     this.addCalendarEvent(calendarId, newEvent);
@@ -1352,7 +1358,12 @@ export class GraphServer extends MockServer {
       parsedReq.subject ?? existing.subject,
       parsedReq.start ?? existing.startDateTime,
       parsedReq.end ?? existing.endDateTime,
-      existing.attendees
+      existing.attendees,
+      {
+        location: parsedReq.location?.displayName ?? existing.location,
+        body: parsedReq.body ?? existing.body,
+        isAllDay: parsedReq.isAllDay ?? existing.isAllDay,
+      }
     );
     this.updateCalendarEvent(updatedEvent);
 

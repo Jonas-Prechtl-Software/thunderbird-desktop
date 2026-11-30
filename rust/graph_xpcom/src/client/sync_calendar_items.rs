@@ -8,7 +8,10 @@ use ms_graph_tb::{
     Select, notnull,
     pagination::{DeltaItem, DeltaResponse},
     paths::users::user_id::calendars::calendar_id::events,
-    types::{attendee_type::AttendeeType, event::EventSelection, response_type::ResponseType},
+    types::{
+        attendee_type::AttendeeType, body_type::BodyType, event::EventSelection,
+        response_type::ResponseType,
+    },
 };
 use protocol_shared::{
     EXCHANGE_MAX_PAGE_SIZE, ServerType,
@@ -49,6 +52,9 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                     EventSelection::Start,
                     EventSelection::End,
                     EventSelection::Attendees,
+                    EventSelection::Location,
+                    EventSelection::Body,
+                    EventSelection::IsAllDay,
                 ];
                 let base_url = client.base_api_url()?;
                 let mut request = events::delta::Get::new(
@@ -97,6 +103,19 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                         let end_date_time = end.date_time.ok_or(XpComGraphError::Processing {
                             message: "Event end dateTime not present.".to_string(),
                         })?;
+
+                        let location = event
+                            .location
+                            .and_then(|location| location.display_name.flatten())
+                            .unwrap_or_default();
+                        let (description, description_is_html) = match event.body {
+                            Some(body) => (
+                                body.content.flatten().unwrap_or_default(),
+                                body.content_type == Some(BodyType::Html),
+                            ),
+                            None => (String::new(), false),
+                        };
+                        let is_all_day = event.is_all_day.flatten().unwrap_or(false);
 
                         let attendees = event.attendees.unwrap_or(Vec::new());
                         let mut attendee_email_addresses = Vec::with_capacity(attendees.len());
@@ -157,6 +176,10 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                                 .time_zone
                                 .flatten()
                                 .unwrap_or_else(|| "UTC".to_string()),
+                            location,
+                            description,
+                            description_is_html,
+                            is_all_day,
                             attendee_email_addresses,
                             attendee_common_names,
                             attendee_response_statuses,
