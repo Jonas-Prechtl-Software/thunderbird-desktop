@@ -1363,6 +1363,10 @@ export class GraphServer extends MockServer {
         location: parsedReq.location?.displayName ?? existing.location,
         body: parsedReq.body ?? existing.body,
         isAllDay: parsedReq.isAllDay ?? existing.isAllDay,
+        type: existing.type,
+        recurrence: existing.recurrence,
+        exceptions: existing.exceptions,
+        cancelledDates: existing.cancelledDates,
       }
     );
     this.updateCalendarEvent(updatedEvent);
@@ -1371,7 +1375,7 @@ export class GraphServer extends MockServer {
   }
 
   /**
-   * Handle PATCH and DELETE on /calendars/{calendarId}/events/{eventId}.
+   * Handle GET, PATCH and DELETE on /calendars/{calendarId}/events/{eventId}.
    *
    * @param {string} requestMethod
    * @param {string} operationPath - The request path, without the user ID.
@@ -1381,13 +1385,25 @@ export class GraphServer extends MockServer {
    */
   #handleCalendarEventRequest(requestMethod, operationPath, requestBody) {
     const match = /^\/calendars\/[^/]+\/events\/([^/]+)$/.exec(operationPath);
-    if (!match || !["PATCH", "DELETE"].includes(requestMethod)) {
+    if (
+      !match ||
+      match[1].startsWith("delta") ||
+      !["GET", "PATCH", "DELETE"].includes(requestMethod)
+    ) {
       return null;
     }
 
     const eventId = decodeURIComponent(match[1]);
     if (!this.#calendarEventsById.has(eventId)) {
       return this.#itemNotFoundResponse(eventId);
+    }
+
+    if (requestMethod == "GET") {
+      return new HttpResponseData(
+        200,
+        "OK",
+        JSON.stringify(this.#calendarEventsById.get(eventId).toSeriesJSON())
+      );
     }
 
     if (requestMethod == "DELETE") {

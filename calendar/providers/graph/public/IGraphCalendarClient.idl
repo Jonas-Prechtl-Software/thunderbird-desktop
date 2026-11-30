@@ -92,6 +92,14 @@ interface IGraphCalendarEventListener : nsISupports {
      * Signal that a calendar event is present.
      *
      * The arrays containing attendee data MUST be the same length.
+     *
+     * For recurring events, `eventType` is the Graph event type
+     * ("singleInstance", "seriesMaster", "occurrence" or "exception").
+     * Exceptions are reported after their series master, with
+     * `seriesMasterId` set to the ID of the master and `originalStart` to the
+     * start of the occurrence they replace (an ISO 8601 date and time with
+     * offset). `recurrence` is the JSON of the Graph `patternedRecurrence` of a
+     * series master, or empty.
      */
     void onEventPresent(
       in AUTF8String id,
@@ -104,11 +112,29 @@ interface IGraphCalendarEventListener : nsISupports {
       in AUTF8String description,
       in boolean descriptionIsHtml,
       in boolean isAllDay,
+      in AUTF8String eventType,
+      in AUTF8String seriesMasterId,
+      in AUTF8String originalStart,
+      in AUTF8String recurrence,
       in Array<AUTF8String> attendeeEmailAddresses,
       in Array<AUTF8String> attendeeCommonNames,
       in Array<AUTF8String> attendeeResponseStatuses,
       in Array<AUTF8String> attendeeTypes);
     void onEventDeleted(in AUTF8String id);
+
+    /**
+     * Signal which occurrences of a recurring series have been cancelled.
+     *
+     * Reported after the series master and its exceptions, with the complete
+     * list of cancelled occurrences.
+     *
+     * @param seriesMasterId - The ID of the series master.
+     * @param originalStartDates - The dates (YYYY-MM-DD) on which the
+     *   cancelled occurrences would have started.
+     */
+    void onOccurrencesCancelled(
+      in AUTF8String seriesMasterId,
+      in Array<AUTF8String> originalStartDates);
     void onComplete(in nsresult statusCode);
     void onSyncStateTokenChanged(in AUTF8String syncStateToken);
 };

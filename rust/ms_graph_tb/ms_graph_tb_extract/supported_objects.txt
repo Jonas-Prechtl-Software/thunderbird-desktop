@@ -20,11 +20,14 @@ mailboxSettings
 message
 messageCollectionResponse
 outlookItem
+patternedRecurrence
 publicError
 publicErrorDetail
 publicErrorResponse
 publicInnerError
 recipient
+recurrencePattern
+recurrenceRange
 responseStatus
 singleValueLegacyExtendedProperty
 timeSlot

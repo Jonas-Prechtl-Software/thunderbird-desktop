@@ -2,6 +2,11 @@
 
 attendeeType
 bodyType
+dayOfWeek
+eventType
 followupFlagStatus
 importance
+recurrencePatternType
+recurrenceRangeType
 responseType
+weekIndex

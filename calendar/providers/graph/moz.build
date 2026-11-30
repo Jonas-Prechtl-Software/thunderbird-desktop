@@ -7,6 +7,7 @@ DIRS += ["public"]
 EXTRA_JS_MODULES += [
     "GraphCalendar.sys.mjs",
     "GraphProvider.sys.mjs",
+    "GraphRecurrence.sys.mjs",
 ]
 
 XPCOM_MANIFESTS += [

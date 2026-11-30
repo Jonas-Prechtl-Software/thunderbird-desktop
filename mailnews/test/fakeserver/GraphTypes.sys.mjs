@@ -153,6 +153,15 @@ export class GraphCalendarEvent {
    * @param {string} [details.location] - Display name of the location.
    * @param {{contentType: string, content: string}} [details.body]
    * @param {boolean} [details.isAllDay]
+   * @param {string} [details.type] - The Graph event type.
+   * @param {object} [details.recurrence] - The Graph `patternedRecurrence` of a
+   *   series master.
+   * @param {GraphCalendarEvent[]} [details.exceptions] - The exceptions of a
+   *   series master. Each needs an `originalStart`.
+   * @param {string[]} [details.cancelledDates] - The days (YYYY-MM-DD) of the
+   *   cancelled occurrences of a series master.
+   * @param {string} [details.originalStart] - For an exception, the start of
+   *   the occurrence it replaces.
    */
   constructor(
     id,
@@ -164,6 +173,11 @@ export class GraphCalendarEvent {
       location = "",
       body = { contentType: "text", content: "" },
       isAllDay = false,
+      type = "singleInstance",
+      recurrence = null,
+      exceptions = [],
+      cancelledDates = [],
+      originalStart = null,
     } = {}
   ) {
     this.id = id;
@@ -174,6 +188,31 @@ export class GraphCalendarEvent {
     this.location = location;
     this.body = body;
     this.isAllDay = isAllDay;
+    this.type = type;
+    this.recurrence = recurrence;
+    this.exceptions = exceptions;
+    this.cancelledDates = cancelledDates;
+    this.originalStart = originalStart;
+  }
+
+  /**
+   * The JSON of a series master as returned when it is requested by ID,
+   * including its exceptions and cancelled occurrences.
+   *
+   * @returns {object}
+   */
+  toSeriesJSON() {
+    return {
+      ...this.toJSON(),
+      cancelledOccurrences: this.cancelledDates.map(
+        day => `OID.${this.id}.${day}`
+      ),
+      exceptionOccurrences: this.exceptions.map(exception => ({
+        ...exception.toJSON(),
+        type: "exception",
+        seriesMasterId: this.id,
+      })),
+    };
   }
 
   toJSON() {
@@ -187,6 +226,10 @@ export class GraphCalendarEvent {
       location: { displayName: this.location },
       body: this.body,
       isAllDay: this.isAllDay,
+      type: this.type,
+      seriesMasterId: null,
+      originalStart: this.originalStart,
+      recurrence: this.recurrence,
     };
   }
 }

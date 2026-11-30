@@ -10,10 +10,12 @@ use crate::odata::ExpandOptions;
 use crate::types::attendee::Attendee;
 use crate::types::calendar::{Calendar, CalendarSelection};
 use crate::types::date_time_time_zone::DateTimeTimeZone;
+use crate::types::event_type::EventType;
 use crate::types::importance::Importance;
 use crate::types::item_body::ItemBody;
 use crate::types::location::Location;
 use crate::types::outlook_item::{OutlookItem, OutlookItemSelection};
+use crate::types::patterned_recurrence::PatternedRecurrence;
 use crate::types::recipient::Recipient;
 use crate::types::response_status::ResponseStatus;
 use crate::types::single_value_legacy_extended_property::{
@@ -51,6 +53,7 @@ pub enum EventSelection {
     OriginalStart,
     OriginalStartTimeZone,
     OutlookItem(OutlookItemSelection),
+    Recurrence,
     ReminderMinutesBeforeStart,
     ResponseRequested,
     ResponseStatus,
@@ -58,6 +61,7 @@ pub enum EventSelection {
     Start,
     Subject,
     TransactionId,
+    Type,
     WebLink,
 }
 #[doc = r"Types that are syntactically valid to expand for this type."]
@@ -146,6 +150,10 @@ pub struct Event {
     #[doc = "Inherited properties from `OutlookItem`."]
     #[serde(flatten)]
     pub outlook_item: OutlookItem,
+    #[doc = "The event type.\n\n The possible values are: singleInstance, occurrence, exception, seriesMaster. Read-only"]
+    pub r#type: Option<EventType>,
+    #[doc = "The recurrence pattern for the event."]
+    pub recurrence: Option<PatternedRecurrence>,
     #[doc = "The number of minutes before the event start time that the reminder alert occurs."]
     pub reminder_minutes_before_start: Option<Nullable<i32>>,
     #[doc = "Default is true, which represents the organizer would like an invitee to send a response to the event."]
