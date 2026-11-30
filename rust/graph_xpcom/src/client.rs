@@ -33,6 +33,7 @@ use xpcom::RefPtr;
 
 use crate::error::XpComGraphError;
 
+pub(crate) mod calendar_event_fields;
 mod change_flag_status;
 mod change_read_status;
 mod change_read_status_all;

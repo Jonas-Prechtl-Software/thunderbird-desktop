@@ -32,7 +32,7 @@ use xpcom::{
     xpcom_method,
 };
 
-use crate::client::XpComGraphClient;
+use crate::client::{XpComGraphClient, calendar_event_fields::CalendarEventFields};
 
 mod client;
 mod error;
@@ -636,8 +636,13 @@ impl XpcomGraphBridge {
         start_timezone: *const nsACString,
         end_date_time: *const nsACString,
         end_timezone: *const nsACString,
+        location: *const nsACString,
+        description: *const nsACString,
+        description_is_html: bool,
+        is_all_day: bool,
         listener: *const IExchangeSimpleOperationListener
     ));
+    #[allow(clippy::too_many_arguments)]
     fn create_calendar_event(
         &self,
         calendar_id: &nsACString,
@@ -646,23 +651,30 @@ impl XpcomGraphBridge {
         start_timezone: &nsACString,
         end_date_time: &nsACString,
         end_timezone: &nsACString,
+        location: &nsACString,
+        description: &nsACString,
+        description_is_html: bool,
+        is_all_day: bool,
         listener: &IExchangeSimpleOperationListener,
     ) -> Result<(), nsresult> {
         let client = self.client.clone();
 
         let listener = SafeExchangeSimpleOperationListener::new(listener);
+        let fields = CalendarEventFields {
+            title: title.to_string(),
+            start_date_time: start_date_time.to_string(),
+            start_timezone: start_timezone.to_string(),
+            end_date_time: end_date_time.to_string(),
+            end_timezone: end_timezone.to_string(),
+            location: location.to_string(),
+            description: description.to_string(),
+            description_is_html,
+            is_all_day,
+        };
 
         moz_task::spawn_local(
             "create_calendar_event",
-            client.create_calendar_event(
-                calendar_id.to_string(),
-                title.to_string(),
-                start_date_time.to_string(),
-                start_timezone.to_string(),
-                end_date_time.to_string(),
-                end_timezone.to_string(),
-                listener,
-            ),
+            client.create_calendar_event(calendar_id.to_string(), fields, listener),
         )
         .detach();
 
@@ -677,6 +689,10 @@ impl XpcomGraphBridge {
         start_timezone: *const nsACString,
         end_date_time: *const nsACString,
         end_timezone: *const nsACString,
+        location: *const nsACString,
+        description: *const nsACString,
+        description_is_html: bool,
+        is_all_day: bool,
         listener: *const IExchangeSimpleOperationListener
     ));
     #[allow(clippy::too_many_arguments)]
@@ -689,22 +705,33 @@ impl XpcomGraphBridge {
         start_timezone: &nsACString,
         end_date_time: &nsACString,
         end_timezone: &nsACString,
+        location: &nsACString,
+        description: &nsACString,
+        description_is_html: bool,
+        is_all_day: bool,
         listener: &IExchangeSimpleOperationListener,
     ) -> Result<(), nsresult> {
         let client = self.client.clone();
 
         let listener = SafeExchangeSimpleOperationListener::new(listener);
+        let fields = CalendarEventFields {
+            title: title.to_string(),
+            start_date_time: start_date_time.to_string(),
+            start_timezone: start_timezone.to_string(),
+            end_date_time: end_date_time.to_string(),
+            end_timezone: end_timezone.to_string(),
+            location: location.to_string(),
+            description: description.to_string(),
+            description_is_html,
+            is_all_day,
+        };
 
         moz_task::spawn_local(
             "update_calendar_event",
             client.update_calendar_event(
                 calendar_id.to_string(),
                 event_id.to_string(),
-                title.to_string(),
-                start_date_time.to_string(),
-                start_timezone.to_string(),
-                end_date_time.to_string(),
-                end_timezone.to_string(),
+                fields,
                 listener,
             ),
         )

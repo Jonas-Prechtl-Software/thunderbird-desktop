@@ -27,6 +27,10 @@ interface IGraphCalendarClient : nsISupports
      *
      * Time zone strings should be valid Microsoft or IANA time zone identifiers.
      *
+     * For an all-day event (`isAllDay`), start and end must be midnight in the
+     * same time zone, with the end being exclusive. `description` is HTML if
+     * `descriptionIsHtml` is set, and plain text otherwise.
+     *
      * Valid time zone values are documented at
      * https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0
      * https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0#additional-time-zones
@@ -38,11 +42,16 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String startTimezone,
         in AUTF8String endDateTime,
         in AUTF8String endTimeZone,
+        in AUTF8String location,
+        in AUTF8String description,
+        in boolean descriptionIsHtml,
+        in boolean isAllDay,
         in IExchangeSimpleOperationListener listener);
 
     /**
-     * Update the title, start and end of an existing calendar event on the
-     * remote server. Other properties of the event are left unchanged.
+     * Update an existing calendar event on the remote server, setting the same
+     * properties as `createCalendarEvent`. Other properties of the event
+     * (attendees, recurrence, ...) are left unchanged.
      *
      * Time and time zone strings follow the same rules as for
      * `createCalendarEvent`. On success, the listener receives the event's ID.
@@ -55,6 +64,10 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String startTimezone,
         in AUTF8String endDateTime,
         in AUTF8String endTimeZone,
+        in AUTF8String location,
+        in AUTF8String description,
+        in boolean descriptionIsHtml,
+        in boolean isAllDay,
         in IExchangeSimpleOperationListener listener);
 
     /**
@@ -87,6 +100,10 @@ interface IGraphCalendarEventListener : nsISupports {
       in AUTF8String endDateTime,
       in AUTF8String startTimeZone,
       in AUTF8String endTimeZone,
+      in AUTF8String location,
+      in AUTF8String description,
+      in boolean descriptionIsHtml,
+      in boolean isAllDay,
       in Array<AUTF8String> attendeeEmailAddresses,
       in Array<AUTF8String> attendeeCommonNames,
       in Array<AUTF8String> attendeeResponseStatuses,

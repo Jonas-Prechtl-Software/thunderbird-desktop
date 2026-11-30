@@ -4,26 +4,21 @@
 
 use std::sync::Arc;
 
-use ms_graph_tb::{
-    OperationBody, notnull,
-    paths::users::user_id::calendars::calendar_id::events,
-    types::{date_time_time_zone::DateTimeTimeZone, event::Event},
-};
+use ms_graph_tb::{OperationBody, paths::users::user_id::calendars::calendar_id::events};
 use protocol_shared::{
     ServerType,
     client::DoOperation,
     safe_xpcom::{SafeExchangeSimpleOperationListener, UseLegacyFallback},
 };
 
-use crate::{client::XpComGraphClient, error::XpComGraphError};
+use crate::{
+    client::{XpComGraphClient, calendar_event_fields::CalendarEventFields},
+    error::XpComGraphError,
+};
 
 struct DoCreateCalendarEvent {
     calendar_id: String,
-    title: String,
-    start_date_time: String,
-    start_timezone: String,
-    end_date_time: String,
-    end_timezone: String,
+    fields: CalendarEventFields,
 }
 
 impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError>
@@ -37,18 +32,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
         &mut self,
         client: &XpComGraphClient<ServerT>,
     ) -> Result<Self::Okay, XpComGraphError> {
-        let event = Event {
-            subject: notnull!(self.title.clone()),
-            start: Some(DateTimeTimeZone {
-                date_time: Some(self.start_date_time.clone()),
-                time_zone: notnull!(self.start_timezone.clone()),
-            }),
-            end: Some(DateTimeTimeZone {
-                date_time: Some(self.end_date_time.clone()),
-                time_zone: notnull!(self.end_timezone.clone()),
-            }),
-            ..Default::default()
-        };
+        let event = self.fields.to_graph_event();
 
         let base_url = client.base_api_url()?.to_string();
         let request = events::Post::new(
@@ -87,20 +71,12 @@ impl<ServerT: ServerType> XpComGraphClient<ServerT> {
     pub(crate) async fn create_calendar_event(
         self: Arc<XpComGraphClient<ServerT>>,
         calendar_id: String,
-        title: String,
-        start_date_time: String,
-        start_timezone: String,
-        end_date_time: String,
-        end_timezone: String,
+        fields: CalendarEventFields,
         listener: SafeExchangeSimpleOperationListener,
     ) {
         let operation = DoCreateCalendarEvent {
             calendar_id,
-            title,
-            start_date_time,
-            start_timezone,
-            end_date_time,
-            end_timezone,
+            fields,
         };
         operation.handle_operation(&self, &listener).await;
     }

@@ -13,6 +13,7 @@ eventCollectionResponse
 followupFlag
 internetMessageHeader
 itemBody
+location
 mailFolder
 mailFolderCollectionResponse
 mailboxSettings
