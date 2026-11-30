@@ -42,6 +42,7 @@ mod copy_message;
 mod create_calendar_event;
 mod create_folder;
 mod create_message;
+mod delete_calendar_event;
 mod delete_folder;
 mod delete_message;
 mod detect_calendars;
@@ -54,6 +55,7 @@ mod send_message;
 mod sync_calendar_items;
 mod sync_folder_hierarchy;
 mod sync_messages_for_folder;
+mod update_calendar_event;
 mod update_folder;
 
 // Graph only supports a single maximum batch size.

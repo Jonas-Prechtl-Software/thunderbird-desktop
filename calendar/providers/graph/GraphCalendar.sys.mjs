@@ -214,11 +214,8 @@ export class GraphCalendar extends cal.provider.BaseClass {
    */
   async addItem(item) {
     const newItem = item.clone();
-    const client = MailServices.protocolClient
-      .getClient("graph", this.location, this.username)
-      .QueryInterface(Ci.IGraphCalendarClient);
-    const listener = new EventCreateListener();
-    client.createCalendarEvent(
+    const listener = new GraphOperationListener();
+    this.#getClient().createCalendarEvent(
       this.id,
       newItem.title,
       newItem.startDate.toString(),
@@ -227,7 +224,7 @@ export class GraphCalendar extends cal.provider.BaseClass {
       newItem.endDate.timezone.toString(),
       listener
     );
-    const newIds = await listener.getNewIds();
+    const newIds = await listener.promise;
     if (newIds.length != 1) {
       throw new Components.Exception(
         `Unexpected number of created IDs: ${newIds.length}`,
@@ -252,22 +249,63 @@ export class GraphCalendar extends cal.provider.BaseClass {
   /**
    * Modify an existing item.
    *
-   * @param {calIItemBase} _newItem - New item version
-   * @param {calIItemBase} _oldItem - Old item version
+   * Currently the title, start and end of the item are sent to the server;
+   * other changes are only kept locally until the next sync replaces them.
+   *
+   * @param {calIItemBase} newItem - New item version
+   * @param {calIItemBase} oldItem - Old item version
    * @returns {Promise<calIItemBase>}
    */
-  async modifyItem(_newItem, _oldItem) {
-    throw new Components.Exception("modifyItem", Cr.NS_ERROR_NOT_IMPLEMENTED);
+  async modifyItem(newItem, oldItem) {
+    if (!oldItem?.id || newItem.id != oldItem.id) {
+      throw new Components.Exception(
+        "modifyItem requires an existing item with an unchanged ID",
+        Cr.NS_ERROR_INVALID_ARG
+      );
+    }
+    const modifiedItem = newItem.clone();
+    const listener = new GraphOperationListener();
+    this.#getClient().updateCalendarEvent(
+      this.id,
+      modifiedItem.id,
+      modifiedItem.title,
+      modifiedItem.startDate.toString(),
+      modifiedItem.startDate.timezone.toString(),
+      modifiedItem.endDate.toString(),
+      modifiedItem.endDate.timezone.toString(),
+      listener
+    );
+    await listener.promise;
+    await this.backingCalendar.modifyItem(modifiedItem, oldItem);
+    return modifiedItem;
   }
 
   /**
    * Delete an item.
    *
-   * @param {calIItemBase} _item - Item to delete
+   * @param {calIItemBase} item - Item to delete
    * @returns {Promise<void>}
    */
-  async deleteItem(_item) {
-    throw new Components.Exception("deleteItem", Cr.NS_ERROR_NOT_IMPLEMENTED);
+  async deleteItem(item) {
+    if (!item?.id) {
+      throw new Components.Exception("deleteItem requires an item ID", Cr.NS_ERROR_INVALID_ARG);
+    }
+    const listener = new GraphOperationListener();
+    this.#getClient().deleteCalendarEvent(this.id, item.id, listener);
+    await listener.promise;
+    await this.backingCalendar.deleteItem(item);
+  }
+
+  /**
+   * Get the Graph client shared with the mail account this calendar belongs
+   * to.
+   *
+   * @returns {IGraphCalendarClient}
+   */
+  #getClient() {
+    return MailServices.protocolClient
+      .getClient("graph", this.location, this.username)
+      .QueryInterface(Ci.IGraphCalendarClient);
   }
 
   /**
@@ -360,6 +398,9 @@ export class GraphCalendar extends cal.provider.BaseClass {
   }
 }
 
+/**
+ *
+ */
 class EventSyncListener extends cal.data.OperationGroup {
   QueryInterface = ChromeUtils.generateQI(["IGraphCalendarEventListener", "calIOperation"]);
 
@@ -572,49 +613,47 @@ class EventSyncListener extends cal.data.OperationGroup {
 }
 
 /**
- * Listener class to manage a promise associated with the Graph client callback
- * structure.
+ * Listener that turns the callbacks of a simple Graph client operation into a
+ * promise, which resolves with the IDs reported on success and rejects if the
+ * operation fails.
  *
  * @implements {IExchangeSimpleOperationListener}
+ * @implements {IExchangeFallibleOperationListener}
  */
-class EventCreateListener {
-  QueryInterface = ChromeUtils.generateQI(["IExchangeSimpleOperationListener"]);
+class GraphOperationListener {
+  QueryInterface = ChromeUtils.generateQI([
+    "IExchangeSimpleOperationListener",
+    "IExchangeFallibleOperationListener",
+  ]);
+
+  #deferred = Promise.withResolvers();
 
   /**
-   * The promise that will resolve when the callback completes.
+   * A promise for the IDs reported by the operation.
    *
    * @type {Promise<string[]>}
    */
-  #promise;
-
-  /**
-   * The promise resolve callback.
-   */
-  #resolve;
-
-  constructor() {
-    const { promise, resolve } = Promise.withResolvers();
-    this.#promise = promise;
-    this.#resolve = resolve;
+  get promise() {
+    return this.#deferred.promise;
   }
 
   /**
    * Notify that the operation was successful.
    *
    * @param {string[]} newIds
-   * @param {*} _useLegacyFallback
+   * @param {boolean} _useLegacyFallback
    */
   onOperationSuccess(newIds, _useLegacyFallback) {
-    this.#resolve(newIds);
+    this.#deferred.resolve(newIds);
   }
 
   /**
-   * Wait until the new IDs have been created and return them.
+   * Notify that the operation failed.
    *
-   * @returns {string[]}
+   * @param {nsresult} status
    */
-  async getNewIds() {
-    return await this.#promise;
+  onOperationFailure(status) {
+    this.#deferred.reject(new Components.Exception("Graph calendar operation failed", status));
   }
 }
 

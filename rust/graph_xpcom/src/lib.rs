@@ -668,4 +668,76 @@ impl XpcomGraphBridge {
 
         Ok(())
     }
+
+    xpcom_method!(update_calendar_event => UpdateCalendarEvent(
+        calendar_id: *const nsACString,
+        event_id: *const nsACString,
+        title: *const nsACString,
+        start_date_time: *const nsACString,
+        start_timezone: *const nsACString,
+        end_date_time: *const nsACString,
+        end_timezone: *const nsACString,
+        listener: *const IExchangeSimpleOperationListener
+    ));
+    #[allow(clippy::too_many_arguments)]
+    fn update_calendar_event(
+        &self,
+        calendar_id: &nsACString,
+        event_id: &nsACString,
+        title: &nsACString,
+        start_date_time: &nsACString,
+        start_timezone: &nsACString,
+        end_date_time: &nsACString,
+        end_timezone: &nsACString,
+        listener: &IExchangeSimpleOperationListener,
+    ) -> Result<(), nsresult> {
+        let client = self.client.clone();
+
+        let listener = SafeExchangeSimpleOperationListener::new(listener);
+
+        moz_task::spawn_local(
+            "update_calendar_event",
+            client.update_calendar_event(
+                calendar_id.to_string(),
+                event_id.to_string(),
+                title.to_string(),
+                start_date_time.to_string(),
+                start_timezone.to_string(),
+                end_date_time.to_string(),
+                end_timezone.to_string(),
+                listener,
+            ),
+        )
+        .detach();
+
+        Ok(())
+    }
+
+    xpcom_method!(delete_calendar_event => DeleteCalendarEvent(
+        calendar_id: *const nsACString,
+        event_id: *const nsACString,
+        listener: *const IExchangeSimpleOperationListener
+    ));
+    fn delete_calendar_event(
+        &self,
+        calendar_id: &nsACString,
+        event_id: &nsACString,
+        listener: &IExchangeSimpleOperationListener,
+    ) -> Result<(), nsresult> {
+        let client = self.client.clone();
+
+        let listener = SafeExchangeSimpleOperationListener::new(listener);
+
+        moz_task::spawn_local(
+            "delete_calendar_event",
+            client.delete_calendar_event(
+                calendar_id.to_string(),
+                event_id.to_string(),
+                listener,
+            ),
+        )
+        .detach();
+
+        Ok(())
+    }
 }
