@@ -63,6 +63,14 @@ const GRAPH_SCOPES = {
     "https://graph.microsoft.com/Mail.Send.Shared",
   ].join(" "),
 
+  // Delegated permissions for the Graph calendar provider, covering the
+  // calendars of the signed-in user and of mailboxes they have delegated
+  // access to (Microsoft 365 shared mailboxes). These are requested but not
+  // required, so the calendar reuses the mail account's token and existing
+  // tokens keep working until the next interactive sign-in widens consent.
+  calendar:
+    "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared",
+
   // The `offline_access` scope instructs the Microsoft backend to provide a
   // refresh token, which we can then store and avoid needing to trigger a new
   // interactive flow at each startup. See

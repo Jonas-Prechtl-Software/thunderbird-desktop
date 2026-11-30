@@ -7,3 +7,5 @@ prefs = ["calendar.graph.enabled=true"]
 ["test_graphCalendar.js"]
 
 ["test_graphProvider.js"]
+
+["test_graphSharedCalendar.js"]
