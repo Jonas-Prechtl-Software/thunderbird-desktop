@@ -139,6 +139,13 @@ export class GraphServer extends MockServer {
   #calendarEventsById = new Map();
 
   /**
+   * Index used to give each event created through the API a unique ID.
+   *
+   * @type {number}
+   */
+  #nextCreatedEventIndex = 0;
+
+  /**
    * The hostname to use when constructing context and link responses.
    *
    * Note: This may not match the listen hostname depending upon proxying.
@@ -278,6 +285,16 @@ export class GraphServer extends MockServer {
       parentId: itemInfo.parentId,
       id: calendarEvent.id,
     });
+  }
+
+  /**
+   * Get the event with the given ID, if it exists.
+   *
+   * @param {string} eventId
+   * @returns {GraphCalendarEvent|undefined}
+   */
+  getCalendarEvent(eventId) {
+    return this.#calendarEventsById.get(eventId);
   }
 
   /**
@@ -487,6 +504,15 @@ export class GraphServer extends MockServer {
       userId = idMatch[1];
       this.lastRequestedUserId = userId;
       operationPath = operationPath.replace(idMatch[0], "");
+    }
+
+    const eventResponse = this.#handleCalendarEventRequest(
+      requestMethod,
+      operationPath,
+      requestBody
+    );
+    if (eventResponse) {
+      return eventResponse;
     }
 
     switch (requestMethod) {
@@ -1294,18 +1320,95 @@ export class GraphServer extends MockServer {
     const parsedReq = JSON.parse(requestBody);
 
     const newEvent = new GraphCalendarEvent(
-      `create-event-${this.#calendarEvents.length}`,
+      `create-event-${this.#nextCreatedEventIndex++}`,
       parsedReq.subject,
       {
         dateTime: parsedReq.start.dateTime,
-        timeZone: parsedReq.start.timezone,
+        timeZone: parsedReq.start.timeZone,
       },
-      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timezone }
+      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timeZone }
     );
 
     this.addCalendarEvent(calendarId, newEvent);
 
     return newEvent.toJSON();
+  }
+
+  /**
+   * Handle PATCH /calendars/{calendarId}/events/{eventId}
+   *
+   * Only the properties present in the request are changed.
+   *
+   * @param {string} eventId
+   * @param {string} requestBody
+   * @returns {object}
+   */
+  #updateCalendarEventFromRequest(eventId, requestBody) {
+    const parsedReq = JSON.parse(requestBody);
+    const existing = this.#calendarEventsById.get(eventId);
+
+    const updatedEvent = new GraphCalendarEvent(
+      eventId,
+      parsedReq.subject ?? existing.subject,
+      parsedReq.start ?? existing.startDateTime,
+      parsedReq.end ?? existing.endDateTime,
+      existing.attendees
+    );
+    this.updateCalendarEvent(updatedEvent);
+
+    return updatedEvent.toJSON();
+  }
+
+  /**
+   * Handle PATCH and DELETE on /calendars/{calendarId}/events/{eventId}.
+   *
+   * @param {string} requestMethod
+   * @param {string} operationPath - The request path, without the user ID.
+   * @param {string} requestBody
+   * @returns {?HttpResponseData} The response, or null if the request isn't
+   *   one for a single calendar event.
+   */
+  #handleCalendarEventRequest(requestMethod, operationPath, requestBody) {
+    const match = /^\/calendars\/[^/]+\/events\/([^/]+)$/.exec(operationPath);
+    if (!match || !["PATCH", "DELETE"].includes(requestMethod)) {
+      return null;
+    }
+
+    const eventId = decodeURIComponent(match[1]);
+    if (!this.#calendarEventsById.has(eventId)) {
+      return this.#itemNotFoundResponse(eventId);
+    }
+
+    if (requestMethod == "DELETE") {
+      this.deleteCalendarEvent(eventId);
+      // There is no body, so we return 204 No Content to indicate success.
+      return new HttpResponseData(204, "No Content");
+    }
+
+    return new HttpResponseData(
+      200,
+      "OK",
+      JSON.stringify(this.#updateCalendarEventFromRequest(eventId, requestBody))
+    );
+  }
+
+  /**
+   * Build the Graph error response for a request on an unknown item.
+   *
+   * @param {string} itemId
+   * @returns {HttpResponseData}
+   */
+  #itemNotFoundResponse(itemId) {
+    return new HttpResponseData(
+      404,
+      "Not Found",
+      JSON.stringify({
+        error: {
+          code: "ErrorItemNotFound",
+          message: `The specified object (${itemId}) was not found in the store.`,
+        },
+      })
+    );
   }
 
   get #apparentEndpoint() {

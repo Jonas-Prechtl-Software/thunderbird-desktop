@@ -39,6 +39,31 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String endDateTime,
         in AUTF8String endTimeZone,
         in IExchangeSimpleOperationListener listener);
+
+    /**
+     * Update the title, start and end of an existing calendar event on the
+     * remote server. Other properties of the event are left unchanged.
+     *
+     * Time and time zone strings follow the same rules as for
+     * `createCalendarEvent`. On success, the listener receives the event's ID.
+     */
+    void updateCalendarEvent(
+        in AUTF8String calendarId,
+        in AUTF8String eventId,
+        in AUTF8String title,
+        in AUTF8String startDateTime,
+        in AUTF8String startTimezone,
+        in AUTF8String endDateTime,
+        in AUTF8String endTimeZone,
+        in IExchangeSimpleOperationListener listener);
+
+    /**
+     * Delete a calendar event on the remote server.
+     */
+    void deleteCalendarEvent(
+        in AUTF8String calendarId,
+        in AUTF8String eventId,
+        in IExchangeSimpleOperationListener listener);
 };
 
 [scriptable, uuid(54e4b644-a8a3-4d46-8920-81880f9208ec)]
