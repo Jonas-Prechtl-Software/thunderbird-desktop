@@ -51,9 +51,13 @@ export class GraphProvider {
   static async detectCalendars(username, password, location, _savePassword, _extraProperties) {
     // If the protocol scheme isn't specified, default to HTTPS to be safe.
     const url = /https?:\/\//.exec(location) ? location : `https://${location}`;
-    const graphCalendarClient = MailServices.protocolClient
-      .getClient("graph", location, username)
-      .QueryInterface(Ci.IGraphCalendarClient);
+    const client = MailServices.protocolClient.getClient("graph", location, username);
+    if (client) {
+      await requestCalendarScopes(
+        MailServices.accounts.getIncomingServer(client.incomingServerKey)
+      );
+    }
+    const graphCalendarClient = client?.QueryInterface(Ci.IGraphCalendarClient);
 
     if (graphCalendarClient) {
       const listener = new CalendarDiscoveryCallbackListener();
@@ -76,6 +80,35 @@ export class GraphProvider {
       return discoveredCalendars;
     }
     return [];
+  }
+}
+
+/**
+ * Make sure the OAuth token of a Graph account also grants access to
+ * calendars.
+ *
+ * The calendar scopes are wanted but not required for Graph accounts, so
+ * tokens granted before calendar support existed (or by a sign-in for mail
+ * only) don't include them, and every calendar request would be refused. In
+ * that case, the user is asked to sign in again, granting all scopes.
+ *
+ * @param {nsIMsgIncomingServer} server - The account the calendars belong to.
+ * @throws {DetectionError} If the user doesn't complete signing in again.
+ */
+async function requestCalendarScopes(server) {
+  if (server.authMethod != Ci.nsMsgAuthMethod.OAuth2) {
+    return;
+  }
+  const oAuth2 = Cc["@mozilla.org/mail/oauth2-module;1"].createInstance(Ci.msgIOAuth2Module);
+  if (!oAuth2.initFromMail(server)) {
+    return;
+  }
+  const { promise, resolve, reject } = Promise.withResolvers();
+  oAuth2.getAccessTokenWithAllScopes({ onSuccess: resolve, onFailure: reject });
+  try {
+    await promise;
+  } catch {
+    throw new cal.provider.detection.AuthFailedError("Signing in with access to calendars failed");
   }
 }
 
