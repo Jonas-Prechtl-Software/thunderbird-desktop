@@ -369,35 +369,92 @@ export class GraphCalendar extends cal.provider.BaseClass {
   }
 
   /**
+   * Called by the cached calendar wrapping this one (`CalCachedCalendar`)
+   * with the result of the next `adoptItem()`, so that it can store the item
+   * in its cache.
+   *
+   * @type {?Function}
+   */
+  _cachedAdoptItemCallback = null;
+
+  /**
+   * Like `_cachedAdoptItemCallback`, for the next `modifyItem()`.
+   *
+   * @type {?Function}
+   */
+  _cachedModifyItemCallback = null;
+
+  /**
+   * Whether this calendar is wrapped by a cached calendar, which keeps the
+   * local copy of the items written through it up to date itself.
+   *
+   * @type {boolean}
+   */
+  get #isCached() {
+    return !!this.#offlineStorage;
+  }
+
+  /**
    * Add an item to the calendar.
    *
    * @param {calIItemBase} item - Item to add
    * @returns {Promise<calIItemBase>}
    */
   async addItem(item) {
-    const newItem = item.clone();
-    const listener = new GraphOperationListener();
-    this.#getClient().createCalendarEvent(this.id, ...graphEventFields(newItem), listener);
-    const newIds = await listener.promise;
-    if (newIds.length != 1) {
-      throw new Components.Exception(
-        `Unexpected number of created IDs: ${newIds.length}`,
-        Cr.NS_ERROR_UNEXPECTED
-      );
-    }
-    newItem.id = newIds[0];
-    this.backingCalendar.addItem(newItem);
-    return newItem;
+    return this.adoptItem(item.clone());
   }
 
   /**
    * Adopt an item (without cloning).
    *
-   * @param {calIItemBase} _item - Item to adopt
+   * The item is created on the server, which assigns its ID.
+   *
+   * @param {calIItemBase} item - Item to adopt
    * @returns {Promise<calIItemBase>}
    */
-  async adoptItem(_item) {
-    throw new Components.Exception("adoptItem", Cr.NS_ERROR_NOT_IMPLEMENTED);
+  async adoptItem(item) {
+    const cacheCallback = this._cachedAdoptItemCallback;
+    this._cachedAdoptItemCallback = null;
+
+    const localId = item.id;
+    let newItem;
+    try {
+      const listener = new GraphOperationListener();
+      this.#getClient().createCalendarEvent(this.id, ...graphEventFields(item), listener);
+      const newIds = await listener.promise;
+      if (newIds.length != 1) {
+        throw new Components.Exception(
+          `Unexpected number of created IDs: ${newIds.length}`,
+          Cr.NS_ERROR_UNEXPECTED
+        );
+      }
+      newItem = item.isMutable ? item : item.clone();
+      newItem.id = newIds[0];
+    } catch (error) {
+      await cacheCallback?.(
+        this,
+        error.result ?? Cr.NS_ERROR_FAILURE,
+        Ci.calIOperationListener.ADD,
+        localId,
+        error
+      );
+      throw error;
+    }
+
+    if (cacheCallback) {
+      await cacheCallback(this, Cr.NS_OK, Ci.calIOperationListener.ADD, newItem.id, newItem);
+    } else if (this.#isCached) {
+      // An item created while offline is being sent to the server. It is
+      // cached under the ID it was given locally, which the server replaces.
+      const offlineItem = localId ? await this.backingCalendar.getItem(localId) : null;
+      if (offlineItem && localId != newItem.id) {
+        await this.backingCalendar.deleteItem(offlineItem);
+        await this.backingCalendar.addItem(newItem);
+      }
+    } else {
+      await this.backingCalendar.addItem(newItem);
+    }
+    return newItem;
   }
 
   /**
@@ -408,26 +465,52 @@ export class GraphCalendar extends cal.provider.BaseClass {
    * replaces them.
    *
    * @param {calIItemBase} newItem - New item version
-   * @param {calIItemBase} oldItem - Old item version
+   * @param {?calIItemBase} oldItem - Old item version. May be null when the
+   *   cached calendar replays a change made while offline.
    * @returns {Promise<calIItemBase>}
    */
   async modifyItem(newItem, oldItem) {
-    if (!oldItem?.id || newItem.id != oldItem.id) {
-      throw new Components.Exception(
-        "modifyItem requires an existing item with an unchanged ID",
-        Cr.NS_ERROR_INVALID_ARG
-      );
-    }
+    const cacheCallback = this._cachedModifyItemCallback;
+    this._cachedModifyItemCallback = null;
+
     const modifiedItem = newItem.clone();
-    const listener = new GraphOperationListener();
-    this.#getClient().updateCalendarEvent(
-      this.id,
-      modifiedItem.id,
-      ...graphEventFields(modifiedItem),
-      listener
-    );
-    await listener.promise;
-    await this.backingCalendar.modifyItem(modifiedItem, oldItem);
+    try {
+      if (!newItem.id || (oldItem && newItem.id != oldItem.id)) {
+        throw new Components.Exception(
+          "modifyItem requires an existing item with an unchanged ID",
+          Cr.NS_ERROR_INVALID_ARG
+        );
+      }
+      const listener = new GraphOperationListener();
+      this.#getClient().updateCalendarEvent(
+        this.id,
+        modifiedItem.id,
+        ...graphEventFields(modifiedItem),
+        listener
+      );
+      await listener.promise;
+    } catch (error) {
+      await cacheCallback?.(
+        this,
+        error.result ?? Cr.NS_ERROR_FAILURE,
+        Ci.calIOperationListener.MODIFY,
+        newItem.id,
+        error
+      );
+      throw error;
+    }
+
+    if (cacheCallback) {
+      await cacheCallback(
+        this,
+        Cr.NS_OK,
+        Ci.calIOperationListener.MODIFY,
+        modifiedItem.id,
+        modifiedItem
+      );
+    } else if (!this.#isCached) {
+      await this.backingCalendar.modifyItem(modifiedItem, oldItem);
+    }
     return modifiedItem;
   }
 
@@ -444,7 +527,10 @@ export class GraphCalendar extends cal.provider.BaseClass {
     const listener = new GraphOperationListener();
     this.#getClient().deleteCalendarEvent(this.id, item.id, listener);
     await listener.promise;
-    await this.backingCalendar.deleteItem(item);
+    // A cached calendar removes the item from its cache itself.
+    if (!this.#isCached) {
+      await this.backingCalendar.deleteItem(item);
+    }
   }
 
   /**

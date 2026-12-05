@@ -15,3 +15,5 @@ prefs = ["calendar.graph.enabled=true"]
 ["test_modifyDeleteEvent.js"]
 
 ["test_recurrence.js"]
+
+["test_cachedWrites.js"]
