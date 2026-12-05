@@ -40,6 +40,14 @@ const tokenRequestQueues = new Map();
 const pendingRequests = new Map();
 
 /**
+ * Sign-ins for all of an account's scopes in progress, keyed by
+ * "origin/username", so that concurrent requests share one sign-in.
+ *
+ * @type {Map<string, Promise<?string>>}
+ */
+const pendingScopeRequests = new Map();
+
+/**
  * OAuth2Module is the glue layer that gives XPCOM access to an OAuth2
  * bearer token it can use to authenticate in SASL steps.
  * It also takes care of persising the refreshToken for later usage.
@@ -128,7 +136,10 @@ OAuth2Module.prototype = {
     this._loginOrigin = "oauth://" + issuer;
     // We use the scope to indicate realm when storing in the password manager.
     this._scope = allScopes;
+    this._allScopes = allScopes;
     this._requiredScopes = scopeSet(requiredScopes);
+    this._issuerDetails = issuerDetails;
+    this._hostname = hostname;
 
     // Look for an existing `OAuth2` object with the same issuer, endpoint,
     // username, and scope.
@@ -330,6 +341,92 @@ OAuth2Module.prototype = {
 
   getAccessToken(listener) {
     this._fetchAccessToken(listener, true, false);
+  },
+
+  getAccessTokenWithAllScopes(listener) {
+    if (scopeSet(this._oauth.scope).isSupersetOf(scopeSet(this._allScopes))) {
+      this._fetchAccessToken(listener, true, false);
+      return;
+    }
+
+    const key = `${this._loginOrigin}/${this._username}`;
+    let request = pendingScopeRequests.get(key);
+    if (!request) {
+      request = this._requestAllScopes()
+        .catch(ex => {
+          log.error(
+            `Signing in to ${this._loginOrigin} with all scopes failed`,
+            ex
+          );
+          return null;
+        })
+        .finally(() => pendingScopeRequests.delete(key));
+      pendingScopeRequests.set(key, request);
+    }
+    request.then(token => {
+      if (token === null) {
+        listener.onFailure(Cr.NS_ERROR_ABORT);
+      } else {
+        listener.onSuccess(token);
+      }
+    });
+  },
+
+  /**
+   * Sign in again, asking for all of the account's scopes, and replace the
+   * current token with the new one.
+   *
+   * The sign-in uses a separate `OAuth2` object, so that the existing token
+   * stays in use (e.g. by mail connections) while the user signs in, and is
+   * kept if they don't.
+   *
+   * @returns {Promise<?string>} The new access token, or null if signing in
+   *   failed or didn't grant the required scopes.
+   */
+  async _requestAllScopes() {
+    log.debug(
+      `Signing in again for ${this._username} at ${this._loginOrigin} to get scope=${this._allScopes}`
+    );
+    const request = new OAuth2(this._allScopes, this._issuerDetails);
+    request.loginOrigin = this._loginOrigin;
+    request.username = this._username;
+    request.extraAuthParams = [["login_hint", this._username]];
+    request.requestWindowTitle = Services.strings
+      .createBundle("chrome://messenger/locale/messenger.properties")
+      .formatStringFromName("oauth2WindowTitle", [
+        this._username,
+        this._hostname,
+      ]);
+
+    try {
+      await request.connect(true, false);
+    } catch {
+      return null;
+    }
+    if (!request.accessToken || !request.refreshToken) {
+      log.warn(
+        `Signing in again for ${this._username} at ${this._loginOrigin} didn't return a refresh token`
+      );
+      return null;
+    }
+    if (!scopeSet(request.scope).isSupersetOf(this._requiredScopes)) {
+      // Don't let a token missing what the account needs replace one that
+      // has it.
+      log.warn(
+        `Signing in again for ${this._username} at ${this._loginOrigin} only granted scope=${request.scope}`
+      );
+      return null;
+    }
+
+    // Hand the new token to the shared object, so that every user of it (and
+    // every module created later) gets the wider token.
+    this._oauth.scope = request.scope;
+    this._oauth.refreshToken = request.refreshToken;
+    this._oauth.accessToken = request.accessToken;
+    this._oauth.tokenExpires = request.tokenExpires;
+    await this.setRefreshToken(request.refreshToken);
+    this._scope = request.scope;
+    return request.accessToken;
   },
 
   /**

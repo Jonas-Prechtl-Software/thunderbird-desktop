@@ -81,6 +81,19 @@ interface msgIOAuth2Module : nsISupports {
    * @param listener - A listener for receiving the retrieved access token.
    */
   void getAccessToken(in msgIOAuth2ModuleListener listener);
+
+  /**
+   * Like `getAccessToken()`, but makes sure the token covers every scope this
+   * account may use, not only the scopes required for it.
+   *
+   * Tokens granted before further scopes were added to a provider only cover
+   * the required ones. In that case, the user is asked to sign in again
+   * (with UI) to grant the other scopes. If that fails or is cancelled, the
+   * listener's `onFailure()` is called and the existing token stays in use.
+   *
+   * @param listener - A listener for receiving the retrieved access token.
+   */
+  void getAccessTokenWithAllScopes(in msgIOAuth2ModuleListener listener);
 };
 
 %{C++
