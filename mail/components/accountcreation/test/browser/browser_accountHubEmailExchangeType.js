@@ -860,3 +860,52 @@ add_task(function test_captureEwsState() {
     "Username should be captured"
   );
 });
+
+add_task(async function test_existing_sign_in_is_preselected() {
+  const login = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(
+    Ci.nsILoginInfo
+  );
+  login.init(
+    "oauth://login.microsoftonline.com",
+    null,
+    "https://graph.microsoft.com/Mail.ReadWrite",
+    "delegate@example.com",
+    "token",
+    "",
+    ""
+  );
+  await Services.logins.addLoginAsync(login);
+
+  const config = new AccountConfig();
+  config.identity.emailAddress = "shared@example.com";
+  config.incoming.type = "graph";
+  config.incoming.exchangeURL = "https://graph.microsoft.com/";
+  config.incoming.username = "shared@example.com";
+  subview.setState(config);
+
+  const connectionSelect = subview.querySelector(
+    "#exchangeTypeExistingConnection"
+  );
+  await TestUtils.waitForCondition(
+    () => connectionSelect.value == "delegate@example.com",
+    "The existing sign-in should be preselected"
+  );
+  Assert.ok(
+    BrowserTestUtils.isHidden(subview.querySelector("#exchangeTypeUsername")),
+    "The username should be hidden when reusing a sign-in"
+  );
+
+  const { incoming } = subview.captureState();
+  Assert.equal(
+    incoming.username,
+    "shared@example.com",
+    "The account should be for the shared mailbox"
+  );
+  Assert.equal(
+    incoming.oauthUsername,
+    "delegate@example.com",
+    "The account should sign in as the delegate"
+  );
+
+  await Services.logins.removeAllLoginsAsync();
+});

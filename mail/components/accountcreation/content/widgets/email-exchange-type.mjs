@@ -397,6 +397,9 @@ class EmailExchangeType extends AccountHubStep {
     });
     if (options.length) {
       this.#existingConnectionSelect.append(...options);
+      // The select only takes over the new options in its slotchange handler,
+      // which runs in a microtask. A value set before that would be lost.
+      await Promise.resolve();
     }
 
     this.#existingConnectionCount = usernames.length;
