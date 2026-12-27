@@ -1,40 +1,150 @@
-# Thunderbird
-Thunderbird is a powerful and customizable open source email client with many users. It is based on the same platform that Firefox uses.
+<p align="center">
+  <img src="mail/branding/graphpost/default256.png" alt="" width="128">
+</p>
 
-## Getting Started
-This README will try and give you the basics that you need to get started, more comprehensive documentation is available on the [Thunderbird Developer Website](https://developer.thunderbird.net).
+<h1 align="center">GraphPost O365</h1>
 
-We also have documentation from this repository in a rendered version at [Thunderbird Source Tree Documentation](https://source-docs.thunderbird.net/en/latest/).
+<p align="center">
+  Thunderbird für Microsoft 365: Shared Mailboxes ohne eigenes Passwort,<br>
+  Outlook-Kalender mit Schreibzugriff und vier wählbare Designs.
+</p>
 
-### Mozilla Code Base
-Thunderbird is built on the Mozilla platform, the same base that Firefox is built from. As such, the two projects share a lot of code and much of the documentation for one will apply to the other.
+<p align="center">
+  <a href="https://github.com/RcRaCk2k/thunderbird-desktop/releases">Download</a> ·
+  <a href="#shared-mailbox-einrichten">Shared Mailbox einrichten</a> ·
+  <a href="#designs">Designs</a> ·
+  <a href="#selbst-bauen">Selbst bauen</a>
+</p>
 
-In order to be able to build Thunderbird - you will need the [Firefox repository](https://github.com/mozilla-firefox/firefox) as well as the [Thunderbird repository](https://github.com/thunderbird/thunderbird-desktop) (where this README lives). Check out our [Getting Started documentation](https://developer.thunderbird.net/thunderbird-development/getting-started) for instructions on how and where to get the source code.
+![Hauptfenster von GraphPost O365 im Design Slate](mail/branding/graphpost/readme/design-slate.png)
 
-### Firefox vs Thunderbird Source Code
-The Firefox repository contains the Firefox codebase and all of the platform code. The Thunderbird repository is added as a subdirectory "comm/" under Firefox. This contains the code for Thunderbird.
+GraphPost O365 basiert auf dem Quellcode von [Mozilla Thunderbird](https://github.com/thunderbird/thunderbird-desktop) und spricht mit Microsoft 365 über die Microsoft-Graph-API. Die übrigen Funktionen von Thunderbird sind weiterhin enthalten.
 
-## Building Thunderbird
-Follow the [Building Thunderbird guide](https://developer.thunderbird.net/thunderbird-development/building-thunderbird) to get set up and build Thunderbird.
+> [!WARNING]
+> GraphPost O365 ist eine **Vorabversion** auf Basis des Thunderbird-Entwicklungszweigs (163.0a1). Die Programme sind nicht signiert und aktualisieren sich nicht automatisch. Einrichtung und Versand aus einer Shared Mailbox sind noch nicht mit einem echten Microsoft-365-Tenant getestet.
+>
+> Das Release `v163.0a1-graphpost-1` vom 29.11.2026 enthält den Kalender und die Designs noch nicht. Beides ist im Branch `release/graphpost-o365` enthalten.
 
-## Contributing
+## Was GraphPost anders macht
 
-### Getting Plugged into the Community
-We have a complete listing of the ways in which you can get involved with Thunderbird [on our website](https://thunderbird.net/participate). Below are some quick references from that page that you can use if you are looking to contribute to Thunderbird core right away.
+Verglichen mit dem Thunderbird-Entwicklungszweig vom 27.12.2026 (164.0a1):
 
-#### Mailing Lists
-If you want to participate in discussions about Thunderbird development, there are two main mailing lists you want to join.
+| | Thunderbird | GraphPost O365 |
+|---|---|---|
+| **Shared Mailbox über Graph** | möglich | möglich, **mit der Anmeldung eines vorhandenen Kontos** |
+| **Graph-Termine ändern und löschen** | nein | ja |
+| **Serientermine aus Graph** | nein | ja, mit Ausnahmen und abgesagten Terminen |
+| **Designs für das Hauptfenster** | ein Aussehen | Slate, Graphite, Paper und Klassisch |
+| **Profil** | Thunderbird-Profil | eigenes Profil, parallel zu Thunderbird nutzbar |
 
-1. [**Thunderbird Planning**](https://thunderbird.topicbox.com/groups/planning)**:** This moderated mailing list is for higher level topics like: the future of Thunderbird, potential features, and changes that you would like to see happen. It is also used to discuss a variety of broader issues around community and governance of the project.
-2. [**Thunderbird Developers**](https://thunderbird.topicbox.com/groups/developers)**:** A moderated mailing list for discussing engineering plans for Thunderbird. It is a place where you can raise questions and ideas for core Thunderbird development.
+### Shared Mailboxes ohne eigene Anmeldung
 
-#### Matrix Chat
-If you want to ask questions about how to hack on Thunderbird, the Matrix room you want to join is [\#maildev:mozilla.org](https://matrix.to/#/#maildev:mozilla.org?web-instance%5Belement.io%5D=chat.mozilla.org).
+Ein freigegebenes Postfach wie `info@firma.example` hat in der Regel kein eigenes Passwort. GraphPost richtet es als eigenes Konto mit eigenen Ordnern ein und meldet sich dafür mit dem Konto einer Person an, die Zugriff auf das Postfach hat. Ein zweites Anmeldefenster erscheint nicht.
 
-### Report a Bug and Request Features
-Thunderbird uses [Bugzilla](https://bugzilla.mozilla.org/enter_bug.cgi?product=Thunderbird) for reporting and tracking bugs. If you want to become a contributor to Thunderbird, you will need an account on Bugzilla.
+### Outlook-Kalender
 
-Feature requests should be submitted to [Mozilla Connect](https://connect.mozilla.org/).
+- Termine anlegen, ändern und löschen, auch in Kalendern mit Offline-Unterstützung
+- Ort, Beschreibung und ganztägige Termine
+- Serientermine samt Ausnahmen und abgesagten Einzelterminen
+- Fehlt die Berechtigung für den Kalender, fragt GraphPost beim Hinzufügen nach einer neuen Anmeldung. E-Mail funktioniert währenddessen weiter.
 
-### Fixing a Bug and Submitting Patches
-See [Fixing a Bug in the developer documentation](https://developer.thunderbird.net/thunderbird-development/fixing-a-bug).
+![Wochenansicht des Kalenders mit Beispielterminen](mail/branding/graphpost/readme/calendar-week.png)
+
+## Shared Mailbox einrichten
+
+**Voraussetzung:** Dein Benutzer hat Vollzugriff auf das freigegebene Postfach. Das stellt der Microsoft-365-Administrator im Exchange Admin Center ein.
+
+**1. Eigenes Konto anlegen.** Falls noch nicht geschehen, richte zuerst dein eigenes Microsoft-365-Postfach ein. Wähle dabei den Kontotyp **Microsoft Graph** und melde dich im Browserfenster von Microsoft an.
+
+**2. Weiteres Konto hinzufügen.** Öffne im Menü ☰ **Konto hinzufügen**. Gib einen Namen und die Adresse der **Shared Mailbox** ein und klicke auf **Manuelle Einrichtung**, nicht auf „Weiter“.
+
+<img src="mail/branding/graphpost/readme/shared-mailbox-1.png" width="600" alt="Kontenverwaltung mit Name und Adresse der Shared Mailbox, darunter der Link Manuelle Einrichtung">
+
+**3. Microsoft auswählen** und auf **Konto einrichten** klicken.
+
+<img src="mail/branding/graphpost/readme/shared-mailbox-2.png" width="600" alt="Auswahl des E-Mail-Kontotyps, Microsoft ist ausgewählt">
+
+**4. Dienst-URL eingeben:** `https://graph.microsoft.com/`, dann **Einstellungen suchen**.
+
+<img src="mail/branding/graphpost/readme/shared-mailbox-3.png" width="600" alt="Exchange-Einstellungen mit der Dienst-URL https://graph.microsoft.com/">
+
+**5. Vorhandene Anmeldung verwenden.** Unter **Anmeldung eines vorhandenen Kontos wiederverwenden** muss dein **eigenes** Konto stehen. Klicke auf **Verbinden**.
+
+<img src="mail/branding/graphpost/readme/shared-mailbox-4.png" width="600" alt="Kontotyp Microsoft Graph, als vorhandene Anmeldung ist das eigene Konto ausgewählt">
+
+Die Shared Mailbox erscheint danach als eigenes Konto in der Ordnerliste.
+
+> [!TIP]
+> Steht in Schritt 5 „Benutzernamen eingeben“, wähle dein eigenes Konto in der Liste aus. Sonst wird statt der Shared Mailbox dein eigenes Postfach eingerichtet. Fehlt die Auswahl ganz, ist noch kein Konto über Microsoft Graph angemeldet: Beginne dann mit Schritt 1.
+
+## Designs
+
+Unter **Einstellungen → Erscheinungsbild → Design** wählst du das Aussehen des Hauptfensters. Die Änderung wirkt sofort, ohne Neustart. Alle Designs gibt es hell und dunkel.
+
+![Auswahl des Designs in den Einstellungen](mail/branding/graphpost/readme/settings-design.png)
+
+| Slate (Standard) | Slate, dunkel |
+|---|---|
+| ![Slate](mail/branding/graphpost/readme/design-slate.png) | ![Slate im dunklen Modus](mail/branding/graphpost/readme/design-slate-dark.png) |
+| Dunkle Navigation über die volle Höhe, weißer Inhalt | Folgt der Einstellung des Systems |
+
+| Graphite | Paper |
+|---|---|
+| ![Graphite](mail/branding/graphpost/readme/design-graphite.png) | ![Paper](mail/branding/graphpost/readme/design-paper.png) |
+| Hellgrauer Rahmen, weißer Lesebereich | Eine weiße Fläche mit feinen Linien |
+
+| Klassisch |
+|---|
+| ![Klassisch](mail/branding/graphpost/readme/design-classic.png) |
+| Das bisherige Aussehen von Thunderbird |
+
+Bei hohem Kontrast und mit installierten Themes bleibt das klassische Aussehen erhalten.
+
+## Installation
+
+Fertige Pakete für Windows und Linux, auf Deutsch und Englisch, liegen unter [Releases](https://github.com/RcRaCk2k/thunderbird-desktop/releases).
+
+- **Windows:** Installer starten oder ZIP entpacken und `thunderbird.exe` öffnen. Weil das Programm nicht signiert ist, warnt SmartScreen beim ersten Start. Über „Weitere Informationen“ → „Trotzdem ausführen“ geht es weiter.
+- **Linux:** Archiv entpacken und `thunderbird/thunderbird` starten. Für den Eintrag im Anwendungsmenü im entpackten Ordner `sh graphposto365-install.sh` ausführen.
+
+Das Profil liegt unter `%APPDATA%\GraphPostO365` bzw. `~/.graphpost-o365`. Ein vorhandenes Thunderbird bleibt unberührt.
+
+## Selbst bauen
+
+GraphPost wird wie Thunderbird gebaut: Dieses Repository liegt als `comm/` im [Firefox-Quellcode](https://github.com/mozilla-firefox/firefox). Die Grundlagen stehen in der [Anleitung von Thunderbird](https://developer.thunderbird.net/thunderbird-development/building-thunderbird).
+
+```bash
+git clone https://github.com/mozilla-firefox/firefox.git
+cd firefox
+git clone -b release/graphpost-o365 https://github.com/RcRaCk2k/thunderbird-desktop.git comm
+```
+
+`mozconfig` im Ordner `firefox`:
+
+```
+ac_add_options --enable-project=comm/mail
+ac_add_options --enable-optimize
+ac_add_options --with-branding=comm/mail/branding/graphpost
+ac_add_options --disable-updater
+```
+
+```bash
+./mach build
+./mach run
+
+# Deutsches Paket. "package" ist nach jeder Änderung nötig, weil die
+# Übersetzung auf dem fertigen englischen Paket aufbaut.
+./mach package
+comm/mail/branding/graphpost/prepare-l10n.sh de
+./mach build installers-de
+```
+
+## Mitmachen
+
+Fehler und Wünsche zu GraphPost gehören in die [Issues](https://github.com/RcRaCk2k/thunderbird-desktop/issues), Pull Requests bitte gegen `release/graphpost-o365`. Fehler, die auch im normalen Thunderbird auftreten, meldest du besser direkt [bei Thunderbird](https://bugzilla.mozilla.org/enter_bug.cgi?product=Thunderbird).
+
+## Lizenz und Marken
+
+Der Quellcode steht unter der [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Die Symbole der neuen Designs stammen aus Material Symbols von Google (Apache License 2.0). Die Designs hat [jonasprechtl](https://github.com/jonasprechtl) beigetragen.
+
+GraphPost O365 ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mozilla, MZLA Technologies oder Microsoft. Thunderbird ist eine Marke der Mozilla Foundation, Microsoft 365 und Outlook sind Marken von Microsoft.
