@@ -32,7 +32,7 @@ Verglichen mit dem Thunderbird-Entwicklungszweig vom 27.12.2026 (164.0a1):
 | **Shared Mailbox über Graph** | möglich | möglich, **mit der Anmeldung eines vorhandenen Kontos** |
 | **Graph-Termine ändern und löschen** | nein | ja |
 | **Serientermine aus Graph** | nein | ja, mit Ausnahmen und abgesagten Terminen |
-| **Outlook-Kontakte aus Graph** | nein | ja, mit Anlegen, Ändern und Löschen, auch aus Shared Mailboxes |
+| **Outlook-Kontakte aus Graph** | nur vorbereitet, noch ohne Kontakte | ja, mit Anlegen, Ändern und Löschen, auch aus Shared Mailboxes |
 | **Designs für das Hauptfenster** | ein Aussehen | Slate, Graphite, Paper und Klassisch |
 | **Profil** | Thunderbird-Profil | eigenes Profil, parallel zu Thunderbird nutzbar |
 
