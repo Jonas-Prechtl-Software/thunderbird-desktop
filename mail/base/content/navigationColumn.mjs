@@ -9,7 +9,18 @@
  */
 
 const root = document.documentElement;
-const observer = new ResizeObserver(() => measure());
+
+/** @type {?number} - The pending animation frame request, if any. */
+let measureFrame = null;
+
+const observer = new ResizeObserver(() => {
+  // Measure in the next frame, because the new values can resize the observed
+  // elements again, which would cause a ResizeObserver loop.
+  measureFrame ??= requestAnimationFrame(() => {
+    measureFrame = null;
+    measure();
+  });
+});
 
 /** @type {?Element} - The navigation column of the current tab. */
 let column = null;

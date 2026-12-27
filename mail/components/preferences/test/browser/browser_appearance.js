@@ -228,7 +228,7 @@ add_task(async function test_edit_design() {
       "folderPane"
     );
   const background = () =>
-    folderPane.ownerGlobal.getComputedStyle(folderPane).backgroundColor;
+    folderPane.documentGlobal.getComputedStyle(folderPane).backgroundColor;
 
   Assert.equal(
     menulist.selectedItem.value,
@@ -298,6 +298,12 @@ add_task(async function test_navigation_column() {
   Assert.ok(BrowserTestUtils.isVisible(folderPane), "Folder pane is visible");
 
   tabmail.switchToTab(prefsTab);
+  // Wait until the settings tab is painted, so that it receives clicks again.
+  await new Promise(resolve =>
+    prefsWindow.requestAnimationFrame(() =>
+      prefsWindow.requestAnimationFrame(resolve)
+    )
+  );
 });
 
 add_task(async function test_edit_accent_color() {
