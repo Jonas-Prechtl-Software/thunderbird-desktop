@@ -22,8 +22,6 @@ GraphPost O365 basiert auf dem Quellcode von [Mozilla Thunderbird](https://githu
 
 > [!WARNING]
 > GraphPost O365 ist eine **Vorabversion** auf Basis des Thunderbird-Entwicklungszweigs (163.0a1). Die Programme sind nicht signiert und aktualisieren sich nicht automatisch. Einrichtung und Versand aus einer Shared Mailbox sind noch nicht mit einem echten Microsoft-365-Tenant getestet.
->
-> Das Release `v163.0a1-graphpost-1` vom 29.11.2026 enthält den Kalender und die Designs noch nicht. Beides ist im Branch `release/graphpost-o365` enthalten.
 
 ## Was GraphPost anders macht
 
@@ -75,7 +73,7 @@ Ein freigegebenes Postfach wie `info@firma.example` hat in der Regel kein eigene
 Die Shared Mailbox erscheint danach als eigenes Konto in der Ordnerliste.
 
 > [!TIP]
-> Steht in Schritt 5 „Benutzernamen eingeben“, wähle dein eigenes Konto in der Liste aus. Sonst wird statt der Shared Mailbox dein eigenes Postfach eingerichtet. Fehlt die Auswahl ganz, ist noch kein Konto über Microsoft Graph angemeldet: Beginne dann mit Schritt 1.
+> Steht in Schritt 5 „Benutzernamen eingeben“ (in der Vorabversion 1 immer der Fall), wähle dein eigenes Konto in der Liste aus. Sonst wird statt der Shared Mailbox dein eigenes Postfach eingerichtet. Fehlt die Auswahl ganz, ist noch kein Konto über Microsoft Graph angemeldet: Beginne dann mit Schritt 1.
 
 ## Designs
 
