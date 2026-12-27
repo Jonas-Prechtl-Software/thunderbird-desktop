@@ -60,8 +60,8 @@ messenger.jar:
     content/messenger/webextensions.css             (content/webextensions.css)
 #ifdef XP_WIN
     content/messenger/closeToTray.mjs               (content/closeToTray.mjs)
-    content/messenger/navigationColumn.mjs          (content/navigationColumn.mjs)
 #endif
+    content/messenger/navigationColumn.mjs          (content/navigationColumn.mjs)
     content/messenger/migrationProgress.js          (content/migrationProgress.js)
     content/messenger/migrationProgress.xhtml       (content/migrationProgress.xhtml)
     content/messenger/msgHdrView.js                 (content/msgHdrView.js)
