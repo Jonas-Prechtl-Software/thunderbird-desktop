@@ -1383,6 +1383,10 @@ qr-code-wizard {
     background-color: light-dark(var(--color-accent-teal-light), var(--color-accent-teal-dark));
   }
 
+  &[value="design"]::part(icon) {
+    background-color: var(--design-accent, AccentColor);
+  }
+
   @media (prefers-contrast) {
     &::part(icon) {
       background-color: SelectedItem !important;
@@ -1425,6 +1429,10 @@ qr-code-wizard {
 
     &.accent-color-teal::before {
       background-color: light-dark(var(--color-accent-teal-light), var(--color-accent-teal-dark));
+    }
+
+    &.accent-color-design::before {
+      background-color: var(--design-accent, AccentColor);
     }
 
     @media (-moz-platform: macos) {

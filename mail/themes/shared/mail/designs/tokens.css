@@ -1,0 +1,110 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/*
+ * Color and shape tokens of the designs selectable with the
+ * mail.appearance.design preference. "classic" has no rules here, it is what
+ * the other style sheets define. High contrast mode and lightweight themes
+ * bring their own colors and always use the classic look.
+ */
+
+@media not (prefers-contrast) {
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media not -moz-pref("mail.appearance.design", "classic") {
+    :root:not([lwtheme]),
+    :host(:not([lwtheme])) {
+      --button-border-radius: 4px;
+      --listbox-border-radius: 4px;
+      --tabs-toolbar-background-color: transparent;
+      --tabs-toolbar-box-shadow: none;
+
+      --layout-background-0: var(--design-content);
+      --layout-background-1: var(--design-list);
+      --layout-background-2: var(--design-hover);
+      --layout-background-3: var(--design-selected);
+      --layout-background-4: light-dark(#d2d2d2, #4a4a4a);
+      --layout-color-0: var(--design-ink);
+      --layout-color-1: var(--design-ink);
+      --layout-color-2: var(--design-muted);
+      --layout-color-3: var(--design-muted);
+      --layout-border-0: var(--design-line);
+      --layout-border-1: light-dark(#cbcbcb, #4a4a4a);
+      --layout-border-2: light-dark(#a8a8a8, #636363);
+
+      --color-surface-base: var(--design-content);
+      --color-surface-raised: var(--design-content);
+      --color-surface-subtle: var(--design-list);
+      --color-surface-lower: var(--design-chrome);
+      --color-surface-border: var(--design-line);
+      --color-surface-border-intense: var(--layout-border-1);
+      --color-text-base: var(--design-ink);
+      --color-text-secondary: var(--design-muted);
+      --color-text-muted: var(--design-muted);
+
+      --design-ink: light-dark(#1c1c1c, #ececec);
+      --design-muted: light-dark(#666666, #a3a3a3);
+    }
+  }
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media not -moz-pref("mail.appearance.design", "classic") {
+    /* stylelint-disable-next-line media-query-no-invalid */
+    @media -moz-pref("mail.appearance.accentColor", "design") {
+      :root:not([lwtheme]),
+      :host(:not([lwtheme])) {
+        --selected-item-color: var(--design-accent);
+        --selected-item-text-color: light-dark(#ffffff, #1c1c1c);
+        --color-primary-default: var(--design-accent);
+      }
+    }
+  }
+
+  /* Graphite: light gray frame, white reading area, no color. */
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "graphite") {
+    :root:not([lwtheme]),
+    :host(:not([lwtheme])) {
+      --design-chrome: light-dark(#f1f1f1, #1a1a1a);
+      --design-list: light-dark(#fafafa, #202020);
+      --design-content: light-dark(#ffffff, #262626);
+      --design-selected: light-dark(#e4e4e4, #363636);
+      --design-hover: light-dark(#eeeeee, #2c2c2c);
+      --design-line: light-dark(#e0e0e0, #333333);
+      --design-accent: light-dark(#2b2b2b, #e2e2e2);
+    }
+  }
+
+  /* Paper: one plane, only separated by thin lines. */
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "paper") {
+    :root:not([lwtheme]),
+    :host(:not([lwtheme])) {
+      --design-chrome: light-dark(#ffffff, #1b1b1b);
+      --design-list: var(--design-chrome);
+      --design-content: var(--design-chrome);
+      --design-selected: light-dark(#eef1f5, #2b2f35);
+      --design-hover: light-dark(#f6f6f6, #242424);
+      --design-line: light-dark(#e6e6e6, #303030);
+      --design-accent: light-dark(#2f4f7a, #a4bddd);
+    }
+  }
+
+  /* Slate: dark navigation, dense message list. */
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "slate") {
+    :root:not([lwtheme]),
+    :host(:not([lwtheme])) {
+      --design-chrome: light-dark(#ffffff, #202123);
+      --design-list: var(--design-chrome);
+      --design-content: var(--design-chrome);
+      --design-selected: light-dark(#e8eaed, #35383c);
+      --design-hover: light-dark(#f4f5f6, #292b2e);
+      --design-line: light-dark(#dfe1e4, #33363a);
+      --design-accent: light-dark(#33383f, #d5d9de);
+    }
+  }
+}

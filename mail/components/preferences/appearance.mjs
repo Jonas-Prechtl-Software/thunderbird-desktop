@@ -11,6 +11,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 Preferences.addAll([
+  { id: "mail.appearance.design", type: "string" },
   { id: "mail.appearance.accentColor", type: "string" },
   { id: "mail.threadpane.listview", type: "int" },
   { id: "mail.threadpane.cardsview.rowcount", type: "int" },

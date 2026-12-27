@@ -9,6 +9,24 @@
     <html:h1 data-l10n-id="appearance-category-header"/>
   </hbox>
 
+  <html:fieldset id="designGroup" data-category="paneAppearance">
+    <html:legend data-l10n-id="appearance-design-legend"></html:legend>
+    <hbox align="center" pack="start">
+      <label data-l10n-id="appearance-design-label"
+             control="appearanceDesign"/>
+      <hbox flex="1">
+        <menulist id="appearanceDesign" preference="mail.appearance.design">
+          <menupopup>
+            <menuitem value="slate" data-l10n-id="appearance-design-slate"/>
+            <menuitem value="graphite" data-l10n-id="appearance-design-graphite"/>
+            <menuitem value="paper" data-l10n-id="appearance-design-paper"/>
+            <menuitem value="classic" data-l10n-id="appearance-design-classic"/>
+          </menupopup>
+        </menulist>
+      </hbox>
+    </hbox>
+  </html:fieldset>
+
   <html:fieldset id="colorGroup" data-category="paneAppearance">
     <html:legend data-l10n-id="accent-color-legend"></html:legend>
     <hbox align="center" pack="start">
@@ -31,6 +49,8 @@
                       data-l10n-id="accent-color-ink"/>
             <menuitem value="teal" class="accent-color-teal"
                       data-l10n-id="accent-color-teal"/>
+            <menuitem value="design" class="accent-color-design"
+                      data-l10n-id="accent-color-design"/>
           </menupopup>
         </menulist>
       </hbox>

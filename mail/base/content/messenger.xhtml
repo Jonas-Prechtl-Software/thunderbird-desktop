@@ -107,6 +107,8 @@
     href="chrome://calendar/skin/widgets/calendar-widgets.css"
   />
 
+  <link rel="stylesheet" href="chrome://messenger/skin/designs/layout.css" />
+
   <link rel="localization" href="branding/brand.ftl" />
   <link rel="localization" href="messenger/shortcuts.ftl" />
   <link rel="localization" href="messenger/messenger.ftl" />
@@ -193,6 +195,7 @@
 #endif
 #ifdef XP_WIN
   <script type="module" src="chrome://messenger/content/closeToTray.mjs"></script>
+  <script type="module" src="chrome://messenger/content/navigationColumn.mjs"></script>
 #endif
   <!-- calendar-management.js also needed for multiple calendar support and today pane -->
   <script defer="defer" src="chrome://calendar/content/calendar-management.js"></script>
