@@ -641,24 +641,77 @@
       & .spaces-toolbar {
         --sidebar-border: var(--design-navigation);
       }
+    }
 
-      & :is(#folderPane, #calSidebar) {
-        --sidebar-background: var(--design-navigation);
-        --design-chrome: var(--design-navigation);
-        --design-ink: #ffffff;
-        --design-muted: #a4a8ae;
-        --design-selected: #45494e;
-        --design-hover: #34373a;
-        --sidebar-color: var(--design-navigation-text);
-        color-scheme: dark;
+    /* stylelint-disable-next-line media-query-no-invalid */
+    @media not -moz-pref("mail.appearance.appBar") {
+      :root:not([lwtheme]) {
+        & :is(#folderPane, #calSidebar) {
+          --sidebar-background: var(--design-navigation);
+          --design-chrome: var(--design-navigation);
+          --design-ink: #ffffff;
+          --design-muted: #a4a8ae;
+          --design-selected: #45494e;
+          --design-hover: #34373a;
+          --sidebar-color: var(--design-navigation-text);
+          color-scheme: dark;
+        }
+
+        & :is(#folderPaneWriteMessage, #sidePanelNewEvent, #sidePanelNewTask) {
+          background-color: #e4e6e9;
+          color: #1f2123;
+
+          &:hover {
+            background-color: #ffffff;
+          }
+        }
       }
+    }
+  }
 
-      & :is(#folderPaneWriteMessage, #sidePanelNewEvent, #sidePanelNewTask) {
-        background-color: #e4e6e9;
-        color: #1f2123;
+  /* With the app bar, the folder pane is light in all designs. */
 
-        &:hover {
-          background-color: #ffffff;
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media not -moz-pref("mail.appearance.design", "classic") {
+    /* stylelint-disable-next-line media-query-no-invalid */
+    @media -moz-pref("mail.appearance.appBar") {
+      :root:not([lwtheme]) {
+        --app-bar-indicator: #86b4e8;
+        --search-bar-background: var(--design-content);
+
+        & #folderTree li.selected > .container {
+          border-radius: 0;
+          box-shadow: inset 3px 0 var(--design-accent);
+
+          &:dir(rtl) {
+            box-shadow: inset -3px 0 var(--design-accent);
+          }
+        }
+
+        & #folderTree .unread-count {
+          color: var(--design-accent);
+        }
+
+        & #threadTree[rows="thread-card"] .card-layout {
+          & .sender-address {
+            display: none;
+          }
+
+          &:not([data-properties~="unread"]) .sender {
+            font-weight: 400;
+          }
+
+          &.selected > td > .card-container {
+            box-shadow: inset 3px 0 var(--design-accent);
+
+            &:dir(rtl) {
+              box-shadow: inset -3px 0 var(--design-accent);
+            }
+          }
+
+          &[data-properties~="unread"] :is(.subject, .date) {
+            color: var(--design-accent);
+          }
         }
       }
     }

@@ -1460,6 +1460,11 @@ appearance-design-paper =
 appearance-design-classic =
     .label = Classic
 
+appearance-app-bar-label =
+    .label = Show an app bar instead of tabs
+
+appearance-app-bar-description = Opened messages and other tabs are listed in the bar on the side.
+
 accent-color-legend = Accent Color
 
 accent-color-selection-label =

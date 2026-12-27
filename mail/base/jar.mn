@@ -61,6 +61,7 @@ messenger.jar:
 #ifdef XP_WIN
     content/messenger/closeToTray.mjs               (content/closeToTray.mjs)
 #endif
+    content/messenger/appBar.mjs                    (content/appBar.mjs)
     content/messenger/navigationColumn.mjs          (content/navigationColumn.mjs)
     content/messenger/migrationProgress.js          (content/migrationProgress.js)
     content/messenger/migrationProgress.xhtml       (content/migrationProgress.xhtml)

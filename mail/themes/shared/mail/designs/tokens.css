@@ -107,4 +107,22 @@
       --design-accent: light-dark(#33383f, #d5d9de);
     }
   }
+
+  /* Slate with the app bar: dark bar, light gray frame, one blue accent. */
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "slate") {
+    /* stylelint-disable-next-line media-query-no-invalid */
+    @media -moz-pref("mail.appearance.appBar") {
+      :root:not([lwtheme]),
+      :host(:not([lwtheme])) {
+        --design-chrome: light-dark(#f2f3f5, #1a1b1d);
+        --design-list: light-dark(#ffffff, #202123);
+        --design-content: light-dark(#ffffff, #202123);
+        --design-selected: light-dark(#e1ebf7, #2b3a4c);
+        --design-hover: light-dark(#f1f4f8, #2a2c2f);
+        --design-accent: light-dark(#1f5fa9, #86b4e8);
+      }
+    }
+  }
 }

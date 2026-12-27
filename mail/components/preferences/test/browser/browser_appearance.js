@@ -27,6 +27,7 @@ add_setup(async () => {
   await SpecialPowers.pushPrefEnv({
     clear: [
       ["mail.appearance.design"],
+      ["mail.appearance.appBar"],
       ["mail.appearance.accentColor"],
       ["mail.threadpane.listview"],
       ["mail.threadpane.cardsview.rowcount"],
@@ -304,6 +305,102 @@ add_task(async function test_navigation_column() {
       prefsWindow.requestAnimationFrame(resolve)
     )
   );
+});
+
+add_task(async function test_app_bar() {
+  const root = document.documentElement;
+  const mailTab = tabmail.tabInfo[0];
+  const prefsTab = tabmail.currentTabInfo;
+  const tabsToolbar = document.getElementById("tabs-toolbar");
+  const mailButton = document.getElementById("mailButton");
+  const entries = document.getElementById("appBarTabs");
+  const checkbox = prefsDocument.getElementById("appearanceAppBar");
+  // Clicks only reach the right element of the settings once it is painted.
+  const settingsPainted = () =>
+    new Promise(resolve =>
+      prefsWindow.requestAnimationFrame(() =>
+        prefsWindow.requestAnimationFrame(resolve)
+      )
+    );
+
+  Assert.ok(!checkbox.checked, "The app bar should be disabled by default");
+  Assert.ok(BrowserTestUtils.isVisible(tabsToolbar), "The tabs are visible");
+
+  EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => root.hasAttribute("app-bar")
+  );
+  Assert.ok(
+    Services.prefs.getBoolPref("mail.appearance.appBar"),
+    "The app bar pref should have been updated"
+  );
+  Assert.ok(BrowserTestUtils.isHidden(tabsToolbar), "The tabs are hidden");
+  Assert.equal(
+    entries.childElementCount,
+    0,
+    "The main tabs of the spaces should have no entry"
+  );
+
+  const addonsTab = window.openTab("contentTab", { url: "about:addons" });
+  await BrowserTestUtils.waitForMutationCondition(
+    entries,
+    { childList: true, subtree: true, attributes: true },
+    () => entries.querySelector(".spaces-toolbar-button.current")
+  );
+  Assert.equal(entries.childElementCount, 1, "The tab should have an entry");
+
+  EventUtils.synthesizeMouseAtCenter(mailButton, {}, window);
+  Assert.equal(tabmail.currentTabInfo, mailTab, "The mail tab is selected");
+  await BrowserTestUtils.waitForMutationCondition(
+    entries,
+    { childList: true, subtree: true, attributes: true },
+    () => !entries.querySelector(".spaces-toolbar-button.current")
+  );
+
+  entries.querySelector(".spaces-toolbar-button").click();
+  Assert.equal(tabmail.currentTabInfo, addonsTab, "The new tab is selected");
+  await BrowserTestUtils.waitForMutationCondition(
+    entries,
+    { childList: true, subtree: true, attributes: true },
+    () => entries.querySelector(".spaces-toolbar-button.current")
+  );
+  entries.querySelector(".app-bar-tab-close").click();
+  await BrowserTestUtils.waitForMutationCondition(
+    entries,
+    { childList: true },
+    () => !entries.childElementCount
+  );
+  Assert.ok(!tabmail.tabInfo.includes(addonsTab), "The new tab is closed");
+
+  info("The tabs should return while the spaces toolbar is hidden.");
+  window.gSpacesToolbar.toggleToolbar(true);
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => !root.hasAttribute("app-bar")
+  );
+  Assert.ok(BrowserTestUtils.isVisible(tabsToolbar), "The tabs are visible");
+  window.gSpacesToolbar.toggleToolbar(false);
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => root.hasAttribute("app-bar")
+  );
+
+  tabmail.switchToTab(prefsTab);
+  await settingsPainted();
+
+  EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => !root.hasAttribute("app-bar")
+  );
+  Assert.ok(BrowserTestUtils.isVisible(tabsToolbar), "The tabs are visible");
+  // The settings have moved down, below the tabs.
+  await settingsPainted();
 });
 
 add_task(async function test_edit_accent_color() {

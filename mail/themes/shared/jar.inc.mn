@@ -855,6 +855,7 @@
 
 # Designs, see mail.appearance.design
   skin/classic/messenger/designs/icons.css                     (../shared/mail/designs/icons.css)
+  skin/classic/messenger/designs/appBar.css                    (../shared/mail/designs/appBar.css)
   skin/classic/messenger/designs/layout.css                    (../shared/mail/designs/layout.css)
   skin/classic/messenger/designs/tokens.css                    (../shared/mail/designs/tokens.css)
 

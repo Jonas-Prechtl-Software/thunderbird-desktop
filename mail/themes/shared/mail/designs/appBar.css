@@ -1,0 +1,145 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/*
+ * The app bar: a wider spaces toolbar with labels, which replaces the tabs.
+ * appBar.mjs sets the attribute from the mail.appearance.appBar preference.
+ */
+
+:root[app-bar] {
+  --app-bar-width: 76px;
+  --spaces-total-width: var(--app-bar-width);
+  --spaces-icon-size: 22px;
+
+  & #tabs-toolbar {
+    display: none;
+  }
+
+  & .spaces-toolbar:not([hidden]) {
+    box-sizing: border-box;
+    inline-size: var(--app-bar-width);
+    padding: 8px 0;
+    gap: 0;
+  }
+
+  & .spaces-toolbar-container {
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  & .spaces-toolbar-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 9px 2px 8px;
+    border-radius: 0;
+
+    &::after {
+      content: attr(title);
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 10px;
+      line-height: 1.25;
+    }
+
+    &[data-label]::after {
+      content: attr(data-label);
+    }
+
+    /* Marks the current space. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 10px;
+      inset-inline-start: 0;
+      inline-size: 3px;
+      background-color: transparent;
+    }
+
+    &.current::before {
+      background-color: var(--app-bar-indicator, currentColor);
+    }
+
+    &:focus-visible:not(:hover) {
+      outline-offset: -2px;
+    }
+  }
+
+  /* An open tab is selected instead of the main tab of the space. */
+  & .spaces-toolbar[tab-selected] > :not(#appBarTabs) .spaces-toolbar-button.current:not(:hover) {
+    background-color: transparent;
+    color: var(--spaces-button-text-color);
+
+    &::before {
+      background-color: transparent;
+    }
+  }
+
+  & .spaces-badge-container {
+    inset-inline-end: 16px;
+    inset-block-start: 4px;
+  }
+
+  & #appBarTabs {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+
+    &:not(:empty) {
+      margin-block-start: 8px;
+      padding-block-start: 8px;
+      border-block-start: 1px solid color-mix(in srgb, var(--spaces-button-text-color) 25%, transparent);
+    }
+  }
+
+  & .app-bar-tab {
+    position: relative;
+
+    & .spaces-toolbar-button > img {
+      content: var(--icon-extension);
+    }
+
+    & .spaces-toolbar-button:is([data-mode="mailMessageTab"], [data-mode="mail3PaneTab"]) > img {
+      content: var(--spaces-icon-mail);
+    }
+
+    &:not(:hover) > .app-bar-tab-close {
+      opacity: 0;
+    }
+  }
+
+  & .app-bar-tab-close {
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-end: 5px;
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin: 0;
+    padding: 3px;
+    border: none;
+    border-radius: 3px;
+    line-height: 0;
+    background-color: transparent;
+    color: var(--spaces-button-text-color);
+
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 25%, transparent);
+    }
+
+    & > img {
+      inline-size: 12px;
+      block-size: 12px;
+      content: var(--icon-close-xs);
+      -moz-context-properties: fill, stroke;
+      fill: currentColor;
+      stroke: currentColor;
+    }
+  }
+}

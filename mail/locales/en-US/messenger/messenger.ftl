@@ -605,6 +605,9 @@ spaces-toolbar-button-tasks2 =
 spaces-toolbar-button-chat2 =
     .title = Chat
 
+app-bar-close-tab-button =
+    .title = Close
+
 spaces-toolbar-button-overflow =
     .title = More spaces…
 

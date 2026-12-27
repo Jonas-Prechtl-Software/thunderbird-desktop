@@ -1648,6 +1648,9 @@ pref("widget.macos.native-anchored-menus", false);
 // The design of the user interface: slate, graphite, paper or classic.
 pref("mail.appearance.design", "slate");
 
+// Whether an app bar with labels replaces the tabs of the main window.
+pref("mail.appearance.appBar", false);
+
 // The color used to style primary buttons and elements. "design" uses the color
 // that belongs to mail.appearance.design.
 pref("mail.appearance.accentColor", "design");

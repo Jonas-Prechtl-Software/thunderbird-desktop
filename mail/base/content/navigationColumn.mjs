@@ -34,7 +34,10 @@ let about3Pane = null;
 function measure() {
   const height = id =>
     document.getElementById(id).getBoundingClientRect().height;
-  const width = column?.getBoundingClientRect().width ?? 0;
+  // With the app bar, the window toolbar goes over the navigation column.
+  const width = root.hasAttribute("app-bar")
+    ? 0
+    : (column?.getBoundingClientRect().width ?? 0);
   const inset = height("navigation-toolbox");
   const insetEnd = height("status-bar");
   const body = document.getElementById("messengerBody").getBoundingClientRect();
