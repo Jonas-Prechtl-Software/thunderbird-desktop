@@ -17,6 +17,10 @@ const { OAuth2TestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/OAuth2TestUtils.sys.mjs"
 );
 
+const { OAuth2Module } = ChromeUtils.importESModule(
+  "resource:///modules/OAuth2Module.sys.mjs"
+);
+
 const SHARED_MAILBOX = "shared@example.com";
 const DELEGATE = "delegate@example.com";
 
@@ -90,10 +94,34 @@ add_task(async function test_sharedMailbox() {
   Assert.equal(signIns.length, 1);
   Assert.equal(graphServer.contactRequests.length, 0);
 
+  // Another user of the account can have its own token for mail only, and be
+  // refreshing it while the user signs in.
+  OAuth2Module._forgetObjects();
+  const mailModule = new OAuth2Module();
+  mailModule.initFromMail(server);
+  const mailOAuth = mailModule._oauth;
+  const { promise: refreshed, resolve: finishRefresh } =
+    Promise.withResolvers();
+  mailOAuth.connect = async function () {
+    await refreshed;
+    this.scope = "test_mail";
+    this.accessToken = "mail_token";
+    this.tokenExpires = Date.now() + 3600000;
+    delete this.connect;
+  };
+  mailModule.getAccessToken({ onSuccess() {}, onFailure() {} });
+  await TestUtils.waitForTick();
+
   completeSignIn = true;
+  do_timeout(500, finishRefresh);
   const [folder] = await GraphDirectory.detectAddressBooks(server, true);
   Assert.equal(signIns.length, 2);
   Assert.equal(folder.name, `Contacts (${SHARED_MAILBOX})`);
+
+  Assert.equal(mailOAuth.accessToken, "contacts_token");
+  // The address book uses the same object as this module.
+  const directoryModule = new OAuth2Module();
+  directoryModule.initFromMail(server);
 
   const directory = folder.create();
   await directory.syncWithServer();
@@ -121,4 +149,42 @@ add_task(async function test_sharedMailbox() {
   await directory.syncWithServer();
   Assert.deepEqual(graphServer.getContacts(), []);
   Assert.equal(signIns.length, 2, "should not ask to sign in again");
+
+  info("A stored token for mail only must not be preferred.");
+  const [login2] = await Services.logins.searchLoginsAsync({
+    origin: "oauth://test.test",
+  });
+  await Services.logins.removeAllLoginsAsync();
+  await Services.logins.addLoginAsync(login);
+  await Services.logins.addLoginAsync(login2);
+  OAuth2Module._forgetObjects();
+  const module = new OAuth2Module();
+  module.initFromMail(server);
+  Assert.ok(module.hasAllScopes);
+  await module.setRefreshToken("new_token");
+  Assert.deepEqual(
+    (
+      await Services.logins.searchLoginsAsync({ origin: "oauth://test.test" })
+    ).map(({ httpRealm, password }) => [httpRealm, password]),
+    [[login2.httpRealm, "new_token"]],
+    "should remove the superseded token"
+  );
+
+  info("A token without contacts must not make the address book read-only.");
+  const kept = new AddrBookCard();
+  kept.displayName = "Kept";
+  directory.addCard(kept);
+  await directory.syncWithServer();
+  const keptCard = findCard(directory, "Kept");
+  await Services.logins.removeAllLoginsAsync();
+  OAuth2Module._forgetObjects();
+  await Services.logins.addLoginAsync(login);
+  oAuth2Server.grantedScope = "test_mail";
+  graphServer.contactsReadOnly = true;
+  directoryModule._oauth.scope = "test_mail";
+  keptCard.displayName = "Kept edit";
+  directory.modifyCard(keptCard);
+  await Assert.rejects(directory.syncWithServer(), /include contacts/);
+  Assert.ok(!directory.readOnly);
+  Assert.ok(findCard(directory, "Kept edit"));
 });

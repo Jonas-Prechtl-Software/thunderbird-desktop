@@ -81,10 +81,14 @@ export class GraphContactsClient {
   constructor(server) {
     this.#server = server;
     if (server.authMethod == Ci.nsMsgAuthMethod.OAuth2) {
-      this.#oAuth = new lazy.OAuth2Module();
-      if (!this.#oAuth.initFromMail(server)) {
-        throw new Error(`No OAuth2 configuration for ${server.hostname}`);
-      }
+      this.#initOAuth();
+    }
+  }
+
+  #initOAuth() {
+    this.#oAuth = new lazy.OAuth2Module();
+    if (!this.#oAuth.initFromMail(this.#server)) {
+      throw new Error(`No OAuth2 configuration for ${this.#server.hostname}`);
     }
   }
 
@@ -218,6 +222,19 @@ export class GraphContactsClient {
         hasNewToken = true;
         this.#oAuth.clearAccessToken();
         continue;
+      }
+
+      if (response.status == 403 && this.needsSignIn) {
+        // This says nothing about the permissions of the user, as the token
+        // doesn't include contacts. There may be a better one by now.
+        this.#initOAuth();
+        if (!this.needsSignIn) {
+          continue;
+        }
+        throw new GraphRequestError(
+          `${method} ${url.pathname} failed: The sign-in doesn't include contacts`,
+          401
+        );
       }
 
       if ([429, 503, 504].includes(response.status) && retries < MAX_RETRIES) {
