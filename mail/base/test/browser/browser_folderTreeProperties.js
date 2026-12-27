@@ -38,6 +38,10 @@ let rootFolder,
   lightTheme;
 
 add_setup(async function () {
+  // This test checks the look of the classic design.
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.appearance.design", "classic"]],
+  });
   await SpecialPowers.pushPrefEnv({
     set: [["ui.prefersReducedMotion", 1]],
   });

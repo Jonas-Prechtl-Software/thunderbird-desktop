@@ -360,8 +360,8 @@
         }
 
         & .minimonth-cal-box {
+          /* A fixed table layout would make the side bar infinitely wide. */
           inline-size: 100%;
-          table-layout: fixed;
         }
 
         & .minimonth-day[today][selected] {
@@ -623,8 +623,9 @@
         padding-block-start: var(--navigation-inset, 0);
       }
 
-      /* The same for the status bar. */
+      /* The same for the status bar. Without a message pane, the thread pane ends there. */
       & body:is(.layout-classic, .layout-wide) #messagePane,
+      & body:is(.layout-classic, .layout-wide):has(#messagePane.collapsed-by-splitter) #threadPane,
       & body.layout-vertical :is(#threadPane, #messagePane),
       & body.account-central #accountCentralBrowser {
         box-sizing: border-box;

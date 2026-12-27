@@ -427,7 +427,7 @@ function checkRowUnThreadState(index, expected) {
   const iconContent = getComputedStyle(icon).content;
   switch (expected) {
     case true:
-      Assert.stringContains(iconContent, "/thread-sm.svg");
+      Assert.stringMatches(iconContent, /\/thread-(sm|12)\.svg/);
       break;
     case "ignore":
       Assert.stringContains(row.dataset.properties, "ignore");
@@ -439,7 +439,7 @@ function checkRowUnThreadState(index, expected) {
       break;
     case "watched":
       Assert.stringContains(row.dataset.properties, "watch");
-      Assert.stringContains(iconContent, "/eye.svg");
+      Assert.stringMatches(iconContent, /\/eye(-16)?\.svg/);
       break;
   }
 }
@@ -464,7 +464,7 @@ function checkRowThreadState(index, expected) {
 
   switch (expected) {
     case true:
-      Assert.stringContains(iconContent, "/thread-sm.svg");
+      Assert.stringMatches(iconContent, /\/thread-(sm|12)\.svg/);
       break;
     case "ignore":
       Assert.stringContains(row.dataset.properties, "ignore");
@@ -477,7 +477,7 @@ function checkRowThreadState(index, expected) {
       break;
     case "watched":
       Assert.stringContains(row.dataset.properties, "watch");
-      Assert.stringContains(iconContent, "/eye.svg");
+      Assert.stringMatches(iconContent, /\/eye(-16)?\.svg/);
       break;
   }
 

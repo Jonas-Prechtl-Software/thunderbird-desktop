@@ -47,7 +47,8 @@ function measure() {
   root.style.setProperty("--navigation-inset", `${inset}px`);
   root.style.setProperty("--navigation-inset-end", `${insetEnd}px`);
 
-  const style = about3Pane?.document.documentElement.style;
+  // The document has no root element while the tab is loading.
+  const style = about3Pane?.document.documentElement?.style;
   style?.setProperty("--navigation-inset", `${width ? inset : 0}px`);
   style?.setProperty("--navigation-inset-end", `${width ? insetEnd : 0}px`);
 }

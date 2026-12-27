@@ -30,6 +30,10 @@ async function clickThreadRow(row, event = {}) {
 }
 
 add_setup(async function () {
+  // This test checks the look of the classic design.
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.appearance.design", "classic"]],
+  });
   const account = MailServices.accounts.createLocalMailAccount();
   account.addIdentity(MailServices.accounts.createIdentity());
   rootFolder = account.incomingServer.rootFolder.QueryInterface(

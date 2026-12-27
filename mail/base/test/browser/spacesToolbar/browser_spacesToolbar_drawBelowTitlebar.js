@@ -10,6 +10,13 @@ registerCleanupFunction(async () => {
   await new Promise(resolve => requestAnimationFrame(resolve));
 });
 
+add_setup(async function () {
+  // This test checks the look of the classic design.
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.appearance.design", "classic"]],
+  });
+});
+
 add_task(async function testSpacesToolbarAlignment() {
   // Hide titlebar in toolbar, show menu.
   await sub_test_toolbar_alignment(false, false);

@@ -18,6 +18,10 @@ const notThisCalendar = CalendarTestUtils.createCalendar("Not This Calendar", "m
 notThisCalendar.setProperty("color", "#dd3333");
 
 add_setup(async function () {
+  // This test checks the event colors of the classic design.
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.appearance.design", "classic"]],
+  });
   const { dedent } = CalendarTestUtils;
   await thisCalendar.addItem(
     new CalEvent(dedent`
