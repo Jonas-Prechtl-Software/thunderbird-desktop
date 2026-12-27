@@ -1636,7 +1636,7 @@ pref("calendar.event.createEditDialog.enabled", false);
 pref("mail.threadpane.listview", 0);
 
 // Row count for the cards view, currently bound to a range between 2 and 3.
-pref("mail.threadpane.cardsview.rowcount", 3);
+pref("mail.threadpane.cardsview.rowcount", 2);
 
 // Whether the OS Authentication is enabled or not.
 pref("signon.management.page.os-auth.locked.enabled", false);
@@ -1645,5 +1645,9 @@ pref("signon.management.page.os-auth.locked.enabled", false);
 pref("widget.macos.native-anchored-menus", false);
 #endif
 
-// The color used to style primary buttons and elements.
-pref("mail.appearance.accentColor", "accent-color");
+// The design of the user interface: slate, graphite, paper or classic.
+pref("mail.appearance.design", "slate");
+
+// The color used to style primary buttons and elements. "design" uses the color
+// that belongs to mail.appearance.design.
+pref("mail.appearance.accentColor", "design");

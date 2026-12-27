@@ -4505,6 +4505,14 @@ var threadPane = {
       prefVal => Math.min(Math.max(2, prefVal), 3)
     );
 
+    XPCOMUtils.defineLazyPreferenceGetter(
+      this,
+      "design",
+      "mail.appearance.design",
+      "classic",
+      () => this.updateThreadItemSize()
+    );
+
     window.addEventListener("uidensitychange", () => {
       this.updateThreadItemSize();
     });
@@ -5257,6 +5265,8 @@ var threadPane = {
           cardRowConstant + lineGap * this.rowCount + densityPaddingConstant;
         break;
     }
+    // Additional white space of the designs, see designs/layout.css.
+    cardRowHeight += { graphite: 10, paper: 18 }[this.design] ?? 0;
     cardClass.ROW_HEIGHT = Math.max(cardRowHeight, 40);
     rowClass.ROW_HEIGHT = Math.max(rowHeight, 18);
   },

@@ -26,6 +26,7 @@ add_setup(async () => {
   // preference values when the tests finish.
   await SpecialPowers.pushPrefEnv({
     clear: [
+      ["mail.appearance.design"],
       ["mail.appearance.accentColor"],
       ["mail.threadpane.listview"],
       ["mail.threadpane.cardsview.rowcount"],
@@ -89,7 +90,7 @@ add_task(async function test_cards_table_switch() {
     "Table view options are hidden"
   );
 
-  info("Test changing from 3 to 2 rows");
+  info("Test changing from 2 to 3 rows");
 
   Assert.equal(
     prefsDocument.getElementById("appearanceCardRows").selectedItem.value,
@@ -97,9 +98,9 @@ add_task(async function test_cards_table_switch() {
     "The cards row style should match the default pref"
   );
 
-  const cardStyle2Rows = prefsDocument.getElementById("cardStyle2Rows");
-  cardStyle2Rows.scrollIntoView({ block: "end", behavior: "instant" });
-  EventUtils.synthesizeMouseAtCenter(cardStyle2Rows, {}, prefsWindow);
+  const cardStyle3Rows = prefsDocument.getElementById("cardStyle3Rows");
+  cardStyle3Rows.scrollIntoView({ block: "end", behavior: "instant" });
+  EventUtils.synthesizeMouseAtCenter(cardStyle3Rows, {}, prefsWindow);
 
   await BrowserTestUtils.waitForMutationCondition(
     threadTree,
@@ -107,7 +108,7 @@ add_task(async function test_cards_table_switch() {
       attributes: true,
       attributeFilter: ["class"],
     },
-    () => threadTree.classList.contains("cards-row-compact")
+    () => !threadTree.classList.contains("cards-row-compact")
   );
 
   info("Test switching to table view");
@@ -220,6 +221,85 @@ add_task(async function test_default_preferences_flags() {
   );
 });
 
+add_task(async function test_edit_design() {
+  const menulist = prefsDocument.getElementById("appearanceDesign");
+  const folderPane =
+    tabmail.tabInfo[0].chromeBrowser.contentDocument.getElementById(
+      "folderPane"
+    );
+  const background = () =>
+    folderPane.ownerGlobal.getComputedStyle(folderPane).backgroundColor;
+
+  Assert.equal(
+    menulist.selectedItem.value,
+    "slate",
+    "The design should match the default pref"
+  );
+  const slateBackground = background();
+  Assert.equal(
+    slateBackground,
+    "rgb(34, 36, 39)",
+    "The folder pane should be dark in the slate design"
+  );
+
+  await changeMenuItem(menulist, 3);
+  Assert.equal(
+    Services.prefs.getStringPref("mail.appearance.design"),
+    "classic",
+    "The design pref should have been updated"
+  );
+  await TestUtils.waitForCondition(
+    () => background() != slateBackground,
+    "The folder pane should change without a restart"
+  );
+
+  await changeMenuItem(menulist, 0);
+  await TestUtils.waitForCondition(
+    () => background() == slateBackground,
+    "The folder pane should be dark again"
+  );
+});
+
+add_task(async function test_navigation_column() {
+  const root = document.documentElement;
+  const mailTab = tabmail.tabInfo[0];
+  const prefsTab = tabmail.currentTabInfo;
+  Assert.ok(
+    !root.hasAttribute("navigation-column"),
+    "The settings tab should have no navigation column"
+  );
+
+  tabmail.switchToTab(mailTab);
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => root.hasAttribute("navigation-column")
+  );
+  const folderPane =
+    mailTab.chromeBrowser.contentDocument.getElementById("folderPane");
+  Assert.equal(
+    Math.round(mailTab.chromeBrowser.getBoundingClientRect().top),
+    0,
+    "The folder pane should start at the top of the window"
+  );
+  const { paneLayout } = mailTab.chromeBrowser.contentWindow;
+  paneLayout.folderPaneSplitter.isCollapsed = true;
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => !root.hasAttribute("navigation-column")
+  );
+  paneLayout.folderPaneSplitter.isCollapsed = false;
+  await BrowserTestUtils.waitForMutationCondition(
+    root,
+    { attributes: true },
+    () => root.hasAttribute("navigation-column")
+  );
+  Assert.ok(BrowserTestUtils.isVisible(folderPane), "Folder pane is visible");
+
+  tabmail.switchToTab(prefsTab);
+});
+
 add_task(async function test_edit_accent_color() {
   info(
     "Ensure that changing the accent color menulist updates the preference."
@@ -259,6 +339,13 @@ add_task(async function test_edit_accent_color() {
     Services.prefs.getStringPref("mail.appearance.accentColor"),
     "accent-color",
     "The accent color pref should have been updated"
+  );
+
+  await changeMenuItem(prefsDocument.getElementById("accentColor"), 7);
+  Assert.equal(
+    Services.prefs.getStringPref("mail.appearance.accentColor"),
+    "design",
+    "The accent color should follow the design again"
   );
 });
 

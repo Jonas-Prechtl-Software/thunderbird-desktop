@@ -1440,6 +1440,26 @@ qr-export-more-accounts = Export more accounts
 
 appearance-category-header = Appearance
 
+appearance-design-legend = Design
+
+appearance-design-label =
+    .value = Define the look of the main window:
+
+# Name of a design with a dark navigation and white content.
+appearance-design-slate =
+    .label = Slate
+
+# Name of a design with a light gray frame.
+appearance-design-graphite =
+    .label = Graphite
+
+# Name of a design with a single white surface and thin lines.
+appearance-design-paper =
+    .label = Paper
+
+appearance-design-classic =
+    .label = Classic
+
 accent-color-legend = Accent Color
 
 accent-color-selection-label =
@@ -1465,6 +1485,9 @@ accent-color-ink =
 
 accent-color-teal =
     .label = Teal
+
+accent-color-design =
+    .label = Match the design
 
 accent-color-disabled-description = Accent colors are not supported in High Contrast mode.
 

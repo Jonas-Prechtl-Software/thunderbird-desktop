@@ -122,7 +122,16 @@ class ThreadCard extends TreeViewTableRow {
       return;
     }
 
-    this.senderLine.textContent = data.sender;
+    // Wrap the address of "Name <address>", so that it can be styled.
+    const address = /^(.+?)(\s*<[^<>]+>)$/.exec(data.sender);
+    if (address) {
+      const span = document.createElement("span");
+      span.className = "sender-address";
+      span.textContent = address[2];
+      this.senderLine.replaceChildren(address[1], span);
+    } else {
+      this.senderLine.textContent = data.sender;
+    }
     this.senderLine.title = data.sender;
     this.dateLine.textContent = data.date;
 

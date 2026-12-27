@@ -1,0 +1,665 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/*
+ * Layout of the designs selectable with the mail.appearance.design preference.
+ * Must be the last style sheet of a document. See tokens.css for the colors.
+ */
+
+@media not (prefers-contrast) {
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media not -moz-pref("mail.appearance.design", "classic") {
+    :root:not([lwtheme]) {
+      --spaces-bg-color: var(--design-chrome);
+      --spaces-bg-image: none;
+      --spaces-icon-size: 22px;
+      --spaces-padding: 6px;
+      --spaces-button-active-bg-color: var(--design-selected);
+      --spaces-button-active-text-color: var(--design-ink);
+      --search-bar-background: var(--design-hover);
+      --search-bar-border-color: var(--design-line);
+      --chrome-content-separator-color: var(--design-line);
+      --thread-pane-flag-fill: var(--design-ink);
+      --thread-pane-flag-stroke: var(--design-ink);
+      --folderpane-unread-count-background: transparent;
+      --folderpane-unread-new-count-background: transparent;
+      --folderpane-unread-count-text: var(--design-ink);
+
+      /* Main window */
+
+      & :is(#navigation-toolbox, #titlebar, unified-toolbar) {
+        background-color: var(--design-chrome);
+        color: var(--design-ink);
+      }
+
+      & unified-toolbar {
+        border-block-end-color: var(--design-line);
+      }
+
+      & .spaces-toolbar-button {
+        border-radius: 4px;
+
+        /* Outlined icons, only the current space is filled. */
+        & > img {
+          fill: transparent;
+        }
+
+        &.current > img {
+          fill: currentColor;
+        }
+
+        /* The check mark would disappear in a filled circle. */
+        &#tasksButton.current > img {
+          fill: transparent;
+        }
+      }
+
+      /* Folder pane */
+
+      & :is(#folderPane, #folderPaneHeaderBar) {
+        background-color: var(--design-chrome);
+      }
+
+      & #folderPaneHeaderBar {
+        padding: 10px;
+      }
+
+      & #folderPaneWriteMessage {
+        flex: 1;
+        border-color: transparent;
+        box-shadow: none;
+      }
+
+      & .sidebar-panel-scroll::before,
+      & .sidebar-panel-scroll::after {
+        display: none;
+      }
+
+      & #folderTree {
+        padding-inline: 5px;
+
+        & .container {
+          border-color: transparent;
+        }
+
+        /* Tag folders set their color inline, so they keep it. */
+        & li > .container > .icon {
+          inline-size: 18px;
+          block-size: 18px;
+          --icon-color: var(--design-muted);
+          fill: transparent;
+        }
+
+        /* One color for all special folders. */
+        & li:is([data-folder-type], [data-server-type]) > .container > .icon {
+          --icon-color: var(--design-muted);
+        }
+
+        & li.selected > .container {
+          background-color: var(--design-selected);
+          font-weight: 600;
+        }
+
+        & li.selected:is([data-folder-type], [data-server-type], .selected) > .container > .icon {
+          --icon-color: var(--design-ink);
+        }
+
+        & li:not(.selected) > .container:hover {
+          background-color: var(--design-hover);
+        }
+
+        & li[data-server-type] > .container {
+          margin-block-start: 6px;
+
+          & > .name {
+            font-weight: 600;
+          }
+        }
+
+        & .unread-count {
+          color: var(--design-ink);
+          border-color: transparent;
+          font-weight: 700;
+        }
+      }
+
+      /* Message list */
+
+      & #threadPaneHeaderBar {
+        background-color: var(--design-list);
+        border-block-end-color: var(--design-line);
+        padding: 8px 12px;
+      }
+
+      & .thread-pane-count-info {
+        color: var(--design-muted);
+      }
+
+      & #quick-filter-bar {
+        background-color: var(--design-list);
+      }
+
+      & #threadTree[rows="thread-card"] {
+        --tree-view-bg: var(--design-list);
+        --tree-pane-background: var(--design-list);
+        --new-subject-color: var(--design-ink);
+        --new-color: var(--design-ink);
+        padding-block: 0;
+
+        & .card-layout {
+          & > td {
+            padding: 0;
+            border-block-end: 1px solid var(--design-line);
+          }
+
+          & > td > .card-container {
+            background-color: transparent;
+            border: none;
+            border-radius: 0;
+            padding-inline: 6px 12px;
+
+            & .thread-card-column:last-child {
+              justify-content: center;
+            }
+          }
+
+          &:is(:hover, .context-menu-target) > td > .card-container {
+            background-color: var(--design-hover);
+          }
+
+          &.selected > td > .card-container {
+            background-color: var(--design-selected);
+          }
+
+          /* Keyboard focus without a selection. */
+          &.current:not(.selected) > td > .card-container {
+            outline: 1px solid var(--layout-border-2);
+            outline-offset: -2px;
+          }
+
+          & .sender {
+            font-size: 1rem;
+          }
+
+          & .sender-address {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--design-muted);
+          }
+
+          & .date {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--design-muted);
+            opacity: 1;
+          }
+
+          & .subject {
+            color: var(--design-muted);
+          }
+
+          &[data-properties~="unread"] {
+            --read-status-icon: var(--icon-dot);
+            --read-status-fill: var(--selected-item-color);
+            --read-status-stroke: var(--selected-item-color);
+
+            & .subject {
+              color: var(--design-ink);
+              font-weight: 600;
+            }
+          }
+
+          /* The junk column data has its own colors, keep them visible. */
+          &[data-properties~="junk"] .subject {
+            color: light-dark(var(--color-red-70), var(--color-red-40));
+          }
+
+          & .read-status-column {
+            justify-content: center;
+            block-size: 100%;
+          }
+
+          & button.twisty {
+            background-color: transparent;
+            border: 1px solid var(--layout-border-1);
+            border-radius: 3px;
+            padding: 0 4px;
+            margin-inline-end: 6px;
+
+            &::before {
+              display: none;
+            }
+
+            & .thread-replies {
+              display: inline;
+              color: var(--design-muted);
+              line-height: 1.4;
+            }
+          }
+
+          /* Only show the actions of the card the user points at. */
+          &:not(:hover, :focus-within, .selected) {
+            & .tree-button-more,
+            &:not([data-properties~="flagged"]) .button-star {
+              opacity: 0;
+            }
+          }
+        }
+      }
+
+      /* Message reader */
+
+      & :is(#messagePane, #messagepanebox, #messageHeader, .main-header-area, #attachmentView, #attachmentBar) {
+        background-color: var(--design-content);
+      }
+
+      & #messageHeader {
+        padding: 14px 18px 10px;
+        row-gap: 8px;
+      }
+
+      & #expandedsubjectBox {
+        font-weight: 600;
+      }
+
+      & #messageHeader:not(.message-header-buttons-only-icons) .toolbarbutton-1.message-header-view-button {
+        &:not([is="toolbarbutton-menu-button"]),
+        & > :is(.toolbarbutton-menubutton-button, .toolbarbutton-menubutton-dropmarker) {
+          border-color: transparent;
+        }
+      }
+
+      & #attachmentBar {
+        border-block-start: 1px solid var(--design-line);
+        padding: 6px 14px;
+      }
+
+      & .recipient-avatar {
+        border-radius: 4px;
+      }
+
+      /* Calendar */
+
+      --viewBackground: var(--design-content);
+      --viewWeekendBackground: light-dark(#fafafb, #1d1e20);
+      --viewTodayBackground: var(--design-content);
+      --viewTodayWeekendBackground: var(--viewWeekendBackground);
+      --viewOffTimeBackground: var(--design-content);
+      --viewTodayOffBackground: var(--design-content);
+      --viewMonthDayOffLabelBackground: var(--viewWeekendBackground);
+      --viewMonthDayOtherBackground: var(--viewWeekendBackground);
+      --viewMonthWeekLabelBackground: transparent;
+      --viewDayBoxSelectedBackground: var(--design-hover);
+      --viewDayBoxOffSelectedBackground: var(--design-hover);
+      --viewHighlightBorderColor: var(--design-line);
+      --calendar-nav-control-padding: 10px 16px;
+
+      & #calSidebar {
+        background-color: var(--design-chrome);
+      }
+
+      & #primaryButtonSidePanel {
+        padding: 10px;
+
+        & > button {
+          margin: 0 auto;
+          border-color: transparent;
+          box-shadow: none;
+        }
+      }
+
+      & #calMinimonth {
+        --mmMainBackground: transparent;
+        --mmMainBorderColor: transparent;
+        --mmBoxBackground: transparent;
+        --mmBoxItemColor: transparent;
+        --mmDayColor: var(--design-ink);
+        --mmDayOtherColor: color-mix(in srgb, var(--design-muted) 60%, transparent);
+        --mmDayWeekColor: var(--design-muted);
+        --mmDayTodayColor: var(--design-chrome);
+        --mmDayTodayBackground: var(--design-ink);
+        --mmDaySelectedColor: var(--design-ink);
+        --mmDaySelectedBackground: var(--design-selected);
+        --mmDaySelectedBorderColor: transparent;
+        --mmDaySelectedTodayBackground: var(--design-ink);
+        --mmDaySelectedTodayBorderColor: transparent;
+        --mmDayBusyColor: var(--design-muted);
+        --mmDayBusyIndicatorSize: 3px;
+        --mmDayPadding: 3px 0;
+        min-inline-size: 0;
+        inline-size: 100%;
+        font-size: 0.85rem;
+
+        & .minimonth-header {
+          display: flex;
+          justify-content: space-between;
+        }
+
+        & .minimonth-nav-section {
+          margin-inline: 0;
+          border: none;
+        }
+
+        & .minimonth-nav-item {
+          border: none;
+        }
+
+        & .minimonth-nav-btn {
+          inline-size: 20px;
+          padding: 0;
+          border: none;
+        }
+
+        & .minimonth-month-name {
+          inline-size: 68px;
+        }
+
+        & .minimonth-year-name {
+          inline-size: 40px;
+        }
+
+        & .minimonth-cal-box {
+          inline-size: 100%;
+          table-layout: fixed;
+        }
+
+        & .minimonth-day[today][selected] {
+          color: var(--design-chrome);
+        }
+
+        & .minimonth-row-header {
+          font-weight: 400;
+          color: var(--design-muted);
+        }
+      }
+
+      & #calSidebar .calendar-list-header {
+        font-size: 0.85rem;
+        color: var(--design-muted);
+
+        &:hover {
+          background-color: transparent;
+          color: var(--design-ink);
+        }
+      }
+
+      & #calendar-list > li {
+        border-radius: 4px;
+
+        &:is(.selected, .selected:focus-within) {
+          background-color: var(--design-selected);
+          color: var(--design-ink);
+        }
+
+        &:not(.selected):hover {
+          background-color: var(--design-hover);
+        }
+      }
+
+      & #calendarViewHeader {
+        border-block-end: 1px solid var(--design-line);
+
+        & .button {
+          background-color: transparent;
+          border-color: transparent;
+
+          &:hover {
+            background-color: var(--design-hover);
+          }
+        }
+      }
+
+      & #intervalDescription {
+        font-size: 1.2rem;
+        font-weight: 600;
+      }
+
+      & #calendarWeek {
+        font-weight: 400;
+        color: var(--design-muted);
+      }
+
+      & .calview-toggle {
+        background-color: transparent;
+        border: 1px solid var(--design-line);
+        border-radius: 4px;
+        box-shadow: none;
+        overflow: clip;
+
+        & button.calview-toggle-item {
+          margin: 0;
+          padding: 5px 14px;
+          border: none;
+          border-radius: 0;
+          box-shadow: none;
+          font-weight: 400;
+          background-color: transparent;
+          color: var(--design-muted);
+
+          &:hover {
+            background-color: var(--design-hover);
+          }
+
+          &[aria-selected="true"] {
+            background-color: var(--design-selected);
+            color: var(--design-ink);
+            font-weight: 600;
+          }
+        }
+      }
+
+      & #view-box {
+        background-color: var(--design-content);
+      }
+
+      & .multiday-grid:not(.multiday-grid-rotated) {
+        & .multiday-header-corner,
+        & .multiday-timebar {
+          border-inline-end-width: 0;
+        }
+
+        & .multiday-header-corner,
+        & calendar-header-container {
+          border-block-end-width: 1px;
+        }
+
+        & .day-column-heading {
+          border: none;
+          padding-block: 10px 6px;
+        }
+
+        & .day-column-selected calendar-header-container {
+          border-inline-end: none;
+        }
+
+        & .day-column-selected .multiday-hour-box {
+          border-inline-end: none;
+        }
+
+        & .multiday-timebar-time {
+          font-size: 0.85rem;
+          padding-inline-end: 10px;
+        }
+      }
+
+      & .day-column-heading {
+        font-weight: 400;
+        color: var(--design-muted);
+      }
+
+      & :is(.day-column-today, .day-column-selected) .day-column-heading {
+        color: var(--design-ink);
+        font-weight: 600;
+      }
+
+      & .day-column-today .day-column-heading {
+        box-shadow: inset 0 2px var(--design-accent);
+      }
+
+      & .calendar-day-label-name {
+        font-weight: 400;
+        color: var(--design-muted);
+        padding-block: 6px;
+      }
+
+      & .calendar-month-day-box-date-label[relation="today"] {
+        border-radius: 4px;
+      }
+
+      /* Events: tinted surface with a bar in the color of the calendar. */
+      & :is(calendar-event-box, calendar-editable-item, calendar-month-day-box-item).calendar-color-box {
+        background-color: color-mix(in srgb, var(--item-backcolor) 16%, var(--design-content));
+        color: var(--design-ink);
+        border-inline-start: 3px solid var(--item-backcolor);
+        border-radius: 3px;
+        box-shadow: none !important;
+
+        &[selected="true"] {
+          background-color: color-mix(in srgb, var(--item-backcolor) 34%, var(--design-content)) !important;
+          color: var(--design-ink) !important;
+        }
+      }
+
+      & .location-desc {
+        color: var(--design-muted);
+        opacity: 1;
+      }
+
+      & #today-pane-panel {
+        background-color: var(--design-content);
+      }
+
+      & #unifinder-searchBox,
+      & #bottom-events-box {
+        background-color: var(--design-content);
+      }
+    }
+  }
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "paper") {
+    :root:not([lwtheme]) {
+      & #folderPaneWriteMessage {
+        background-color: transparent;
+        border-color: var(--layout-border-1);
+        color: var(--design-ink);
+
+        &:hover {
+          background-color: var(--design-hover);
+        }
+      }
+
+      & #threadPaneHeaderBar {
+        padding: 12px 14px;
+      }
+
+      & #messageHeader {
+        padding: 20px 24px 14px;
+      }
+    }
+  }
+
+  /* stylelint-disable-next-line media-query-no-invalid */
+  @media -moz-pref("mail.appearance.design", "slate") {
+    :root:not([lwtheme]) {
+      --design-navigation: #222427;
+      --design-navigation-text: #dcdee1;
+
+      /* Set on the root, so that the customized colors of the spaces toolbar win. */
+      --spaces-bg-color: var(--design-navigation);
+      --spaces-button-text-color: #b4b8bd;
+      --spaces-button-active-bg-color: #45494e;
+      --spaces-button-active-text-color: #ffffff;
+
+      /*
+       * The navigation column takes the full height of the window, the window
+       * toolbar and the tabs only cover the content next to it. The sizes are
+       * measured in navigationColumn.mjs.
+       */
+      &[navigation-column]:not(.customizingUnifiedToolbar) {
+        & #navigation-toolbox {
+          position: relative;
+          z-index: 1;
+          margin-inline-start: var(--navigation-column-end);
+          margin-block-end: calc(-1 * var(--navigation-inset));
+        }
+
+        & .spaces-toolbar ~ #navigation-toolbox #titlebar {
+          margin-inline-start: 0;
+        }
+
+        & .spaces-toolbar ~ #navigation-toolbox #titlebar #unifiedToolbarContainer {
+          inline-size: calc(100vw - var(--navigation-column-end));
+        }
+
+        & :is(#calendarDisplayBox, #today-pane-panel) {
+          padding-block: var(--navigation-inset) var(--navigation-inset-end);
+        }
+
+        & #status-bar {
+          position: relative;
+          z-index: 1;
+          margin-inline-start: var(--navigation-column-size);
+          margin-block-start: calc(-1 * var(--navigation-inset-end));
+          background-color: var(--design-chrome);
+        }
+
+        & #sideButtonsBottom {
+          margin-block: 0;
+          padding-block: 0 2px;
+
+          & > button {
+            margin-block: 0;
+          }
+        }
+      }
+
+      /* about:3pane, everything next to the folder pane starts below the toolbar. */
+      & body:is(.layout-classic, .layout-wide) #threadPane,
+      & body.layout-vertical :is(#threadPane, #messagePane),
+      & body.account-central #accountCentralBrowser {
+        box-sizing: border-box;
+        padding-block-start: var(--navigation-inset, 0);
+      }
+
+      /* The same for the status bar. */
+      & body:is(.layout-classic, .layout-wide) #messagePane,
+      & body.layout-vertical :is(#threadPane, #messagePane),
+      & body.account-central #accountCentralBrowser {
+        box-sizing: border-box;
+        padding-block-end: var(--navigation-inset-end, 0);
+      }
+
+      /* A border would run into the dark column, the inset shadow does not. */
+      & #status-bar {
+        border-block-start: none;
+        box-shadow: inset 0 1px var(--design-line);
+      }
+
+      & .spaces-toolbar {
+        --sidebar-border: var(--design-navigation);
+      }
+
+      & :is(#folderPane, #calSidebar) {
+        --sidebar-background: var(--design-navigation);
+        --design-chrome: var(--design-navigation);
+        --design-ink: #ffffff;
+        --design-muted: #a4a8ae;
+        --design-selected: #45494e;
+        --design-hover: #34373a;
+        --sidebar-color: var(--design-navigation-text);
+        color-scheme: dark;
+      }
+
+      & :is(#folderPaneWriteMessage, #sidePanelNewEvent, #sidePanelNewTask) {
+        background-color: #e4e6e9;
+        color: #1f2123;
+
+        &:hover {
+          background-color: #ffffff;
+        }
+      }
+    }
+  }
+}
