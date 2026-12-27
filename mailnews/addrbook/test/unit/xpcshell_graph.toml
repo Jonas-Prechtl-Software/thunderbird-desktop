@@ -1,0 +1,10 @@
+[DEFAULT]
+head = "head.js head_graph.js"
+prefs = ["mail.graph.enabled=true"]
+tags = ["addrbook"]
+
+["test_graph_contactUtils.js"]
+
+["test_graph_sharedMailbox.js"]
+
+["test_graph_sync.js"]

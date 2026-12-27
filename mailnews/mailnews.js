@@ -236,6 +236,7 @@ pref("mail.addr_book.add_item_default_uri", "jsaddrbook://abook.sqlite");
 
 pref("carddav.setup.loglevel", "Warn");
 pref("carddav.sync.loglevel", "Warn");
+pref("graph.contacts.loglevel", "Warn");
 
 // mail.addr_book.quicksearchquery.format is the model query used for:
 // * TB: AB Quick Search and composition's Contact Side Bar

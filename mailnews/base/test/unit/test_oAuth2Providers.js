@@ -176,17 +176,21 @@ add_task(function testMicrosoftHostnameDetails() {
     "https://graph.microsoft.com/Mail.ReadWrite.Shared",
     "https://graph.microsoft.com/Mail.Send.Shared",
   ].join(" ");
-  // The calendar scopes are requested (`allScopes`) but not required, so a
+  // The calendar and contact scopes are requested (`allScopes`) but not required, so a
   // token granted before they were added keeps working.
   const expectedCalendarPermissions = [
     "https://graph.microsoft.com/Calendars.ReadWrite",
     "https://graph.microsoft.com/Calendars.ReadWrite.Shared",
   ].join(" ");
+  const expectedContactPermissions = [
+    "https://graph.microsoft.com/Contacts.ReadWrite",
+    "https://graph.microsoft.com/Contacts.ReadWrite.Shared",
+  ].join(" ");
   Assert.deepEqual(
     OAuth2Providers.getHostnameDetails("outlook.office365.com", "graph"),
     {
       issuer: "login.microsoftonline.com",
-      allScopes: `${expectedGraphPermissions} ${expectedCalendarPermissions} offline_access`,
+      allScopes: `${expectedGraphPermissions} ${expectedCalendarPermissions} ${expectedContactPermissions} offline_access`,
       requiredScopes: `${expectedGraphPermissions} offline_access`,
     }
   );

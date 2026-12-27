@@ -7,6 +7,12 @@ var { MailServices } = ChromeUtils.importESModule(
 );
 
 var gDirectory = window.arguments[0].selectedDirectory;
+// This dialog is also used for the address books of Microsoft 365 mailboxes,
+// which have no URL to show.
+var gIsGraph = gDirectory.dirType == Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE;
+var gSyncIntervalPref = gIsGraph
+  ? "graph.syncinterval"
+  : "carddav.syncinterval";
 var gStringBundle,
   gNameInput,
   gURLInput,
@@ -34,6 +40,9 @@ window.addEventListener(
 
     gURLInput = document.getElementById("carddav-url");
     gURLInput.value = gDirectory.getStringValue("carddav.url", "");
+    for (const cell of document.querySelectorAll(".carddav-url-cell")) {
+      cell.hidden = gIsGraph;
+    }
 
     gRefreshActiveInput = document.getElementById("carddav-refreshActive");
     gRefreshActiveInput.addEventListener(
@@ -74,8 +83,8 @@ window.addEventListener("dialogaccept", event => {
     gDirectory.dirName = newDirName;
   }
 
-  if (newSyncInterval != gDirectory.getIntValue("carddav.syncinterval", -1)) {
-    gDirectory.setIntValue("carddav.syncinterval", newSyncInterval);
+  if (newSyncInterval != gDirectory.getIntValue(gSyncIntervalPref, -1)) {
+    gDirectory.setIntValue(gSyncIntervalPref, newSyncInterval);
   }
 
   if (gReadOnlyInput.checked != gDirectory.readOnly) {
@@ -115,7 +124,7 @@ function initRefreshInterval() {
     return menuitem;
   }
 
-  let refreshInterval = gDirectory.getIntValue("carddav.syncinterval", 30);
+  let refreshInterval = gDirectory.getIntValue(gSyncIntervalPref, 30);
   if (refreshInterval === null) {
     refreshInterval = 30;
   }

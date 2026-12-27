@@ -46,6 +46,18 @@ of the code, leaving only the storage to be implemented by subclasses.
 `CardDAVDirectory` inherits from `SQLiteDirectory` and adds CardDAV [RFC6352](https://datatracker.ietf.org/doc/html/rfc6352)
 capabilities. CardDAV can be used for synchronising contacts with a remote server.
 
+### GraphDirectory `Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE`
+
+`GraphDirectory` inherits from `SQLiteDirectory` and synchronises one contact folder of a Microsoft
+365 mailbox, using the [Graph API](https://learn.microsoft.com/en-us/graph/api/resources/contact).
+It belongs to a Graph mail account and uses the sign-in of that account. This includes accounts for
+shared mailboxes, which sign in as a delegate.
+
+Changes are saved locally first. A card stores the values of the last synchronisation, so that only
+properties that were changed are sent, and changes of different properties on both sides are merged.
+`GraphContactUtils` lists the properties that are synchronised. Others are kept, but stay where they
+are: for example, photos, fax numbers and custom fields are not sent to the server.
+
 ### LDAPDirectory `Ci.nsIAbManager.LDAP_DIRECTORY_TYPE`
 
 LDAP servers can be queried for contacts using `LDAPDirectory`. Unlike other directory types,

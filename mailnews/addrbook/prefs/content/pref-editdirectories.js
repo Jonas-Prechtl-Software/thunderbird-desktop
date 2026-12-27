@@ -164,6 +164,7 @@ async function removeDirectory() {
   } else if (
     [
       Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE,
+      Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE,
       Ci.nsIAbManager.LDAP_DIRECTORY_TYPE,
     ].includes(directory.dirType)
   ) {

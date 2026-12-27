@@ -343,8 +343,18 @@ OAuth2Module.prototype = {
     this._fetchAccessToken(listener, true, false);
   },
 
+  /**
+   * Whether the current sign-in covers all scopes of the account, so that
+   * `getAccessTokenWithAllScopes` doesn't ask the user to sign in again.
+   *
+   * @type {boolean}
+   */
+  get hasAllScopes() {
+    return scopeSet(this._oauth.scope).isSupersetOf(scopeSet(this._allScopes));
+  },
+
   getAccessTokenWithAllScopes(listener) {
-    if (scopeSet(this._oauth.scope).isSupersetOf(scopeSet(this._allScopes))) {
+    if (this.hasAllScopes) {
       this._fetchAccessToken(listener, true, false);
       return;
     }
