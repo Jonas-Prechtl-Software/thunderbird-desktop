@@ -1544,6 +1544,15 @@ export var MailUtils = {
     const addressBooks = new Set();
     for (const book of lazy.MailServices.ab.directories) {
       if (
+        type == "graph" &&
+        book.dirType == Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE &&
+        book.getStringValue("graph.username", "") == username
+      ) {
+        // The address book uses the sign-in of the account.
+        addressBooks.add(book);
+        continue;
+      }
+      if (
         book.dirType != Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE ||
         book.getStringValue("carddav.username", "") != username
       ) {

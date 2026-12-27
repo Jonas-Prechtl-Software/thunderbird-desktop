@@ -68,6 +68,9 @@ tags = ["accounthub"]
 ["browser_accountHubAb.js"]
 tags = ["accounthub"]
 
+["browser_accountHubAbGraph.js"]
+tags = ["addrbook", "oauth", "accounthub"]
+
 ["browser_accountHubAbLDAP.js"]
 tags = ["addrbook", "accounthub"]
 

@@ -146,6 +146,57 @@ export class GraphServer extends MockServer {
   #nextCreatedEventIndex = 0;
 
   /**
+   * A map from contact folder IDs to the Graph JSON of the folder.
+   *
+   * @type {Map<string, object>}
+   */
+  contactFolders = new Map();
+
+  /**
+   * A map from contact IDs to the Graph JSON of the contact.
+   *
+   * @type {Map<string, object>}
+   */
+  #contactsById = new Map();
+
+  /**
+   * The number of changes to contacts, for their versions and IDs.
+   *
+   * @type {integer}
+   */
+  #contactChangeCount = 0;
+
+  /**
+   * The ID of a contact to leave out of the next list of contacts, as if it
+   * had moved between pages.
+   *
+   * @type {?string}
+   */
+  omitContactOnce = null;
+
+  /**
+   * The method, path and parsed body of all requests for contacts.
+   *
+   * @type {{method: string, path: string, body: ?object}[]}
+   */
+  contactRequests = [];
+
+  /**
+   * Whether to refuse changes to contacts, as for a mailbox which was shared
+   * for reading only.
+   *
+   * @type {boolean}
+   */
+  contactsReadOnly = false;
+
+  /**
+   * Whether contact folders can be requested by their well-known name.
+   *
+   * @type {boolean}
+   */
+  supportsWellKnownContactFolder = true;
+
+  /**
    * The hostname to use when constructing context and link responses.
    *
    * Note: This may not match the listen hostname depending upon proxying.
@@ -305,6 +356,158 @@ export class GraphServer extends MockServer {
   deleteCalendarEvent(eventId) {
     this.#calendarEventsById.delete(eventId);
     this.deleteItem(eventId);
+  }
+
+  /**
+   * Add a contact folder.
+   *
+   * @param {string} id
+   * @param {string} displayName
+   * @param {?string} parentFolderId - The parent folder, or null for the
+   *   default folder.
+   */
+  addContactFolder(id, displayName, parentFolderId = null) {
+    this.contactFolders.set(id, { id, displayName, parentFolderId });
+  }
+
+  /**
+   * Create a contact, or replace some of its properties.
+   *
+   * @param {string} id
+   * @param {object} properties - Graph properties. `parentFolderId` is needed
+   *   for a new contact.
+   * @returns {object} The Graph JSON of the contact.
+   */
+  setContact(id, properties) {
+    const contact = {
+      ...this.#contactsById.get(id),
+      ...properties,
+      id,
+      "@odata.etag": `W/"${++this.#contactChangeCount}"`,
+    };
+    this.#contactsById.set(id, contact);
+    return contact;
+  }
+
+  /**
+   * @param {string} id
+   * @returns {object|undefined} The Graph JSON of the contact.
+   */
+  getContact(id) {
+    return this.#contactsById.get(id);
+  }
+
+  /**
+   * @returns {object[]} The Graph JSON of all contacts.
+   */
+  getContacts() {
+    return [...this.#contactsById.values()];
+  }
+
+  /**
+   * @param {string} id
+   */
+  deleteContact(id) {
+    this.#contactsById.delete(id);
+  }
+
+  /**
+   * Handle requests for contacts and contact folders.
+   *
+   * @param {string} method
+   * @param {string} userId
+   * @param {string} path - The path without the user.
+   * @param {string} query
+   * @param {string} requestBody
+   * @returns {?HttpResponseData} The response, or null if the request is not
+   *   for contacts.
+   */
+  #handleContactRequest(method, userId, path, query, requestBody) {
+    if (!/^\/contact(s|Folders)(\/|$)/.test(path)) {
+      return null;
+    }
+    const body = requestBody ? JSON.parse(requestBody) : null;
+    this.contactRequests.push({ method, path, body });
+    const ok = (json, status = 200) =>
+      new HttpResponseData(status, "OK", JSON.stringify(json));
+
+    if (method != "GET" && this.contactsReadOnly) {
+      return new HttpResponseData(
+        403,
+        "Forbidden",
+        JSON.stringify({ error: { code: "ErrorAccessDenied", message: "" } })
+      );
+    }
+
+    const parts = path.split("/").slice(1).map(decodeURIComponent);
+    if (parts[0] == "contacts") {
+      const id = parts[1];
+      if (!id) {
+        return ok({ value: this.getContacts().slice(0, 1) });
+      }
+      if (!this.#contactsById.has(id)) {
+        return this.#itemNotFoundResponse(id);
+      }
+      switch (method) {
+        case "GET":
+          return ok(this.getContact(id));
+        case "PATCH":
+          return ok(this.setContact(id, body));
+        case "DELETE":
+          this.deleteContact(id);
+          return new HttpResponseData(204, "No Content");
+      }
+    }
+
+    const defaultFolder = [...this.contactFolders.values()].find(
+      f => !f.parentFolderId
+    );
+    const listFolders = parentId =>
+      ok({
+        value: [...this.contactFolders.values()].filter(
+          f => f.parentFolderId == parentId
+        ),
+      });
+    let folderId = parts[1];
+    if (!folderId) {
+      return listFolders(defaultFolder.id);
+    }
+    if (folderId == "contacts" && this.supportsWellKnownContactFolder) {
+      folderId = defaultFolder.id;
+    }
+    if (!this.contactFolders.has(folderId)) {
+      return this.#itemNotFoundResponse(folderId);
+    }
+    if (!parts[2]) {
+      return ok(this.contactFolders.get(folderId));
+    }
+    if (parts[2] == "childFolders") {
+      return listFolders(folderId);
+    }
+    if (method == "POST") {
+      const id = `created-contact-${this.#contactChangeCount}=`;
+      return ok(
+        this.setContact(id, { ...body, parentFolderId: folderId }),
+        201
+      );
+    }
+    const params = new URLSearchParams(query);
+    const start = Number(params.get("$skip") ?? 0);
+    const end =
+      start + Math.min(Number(params.get("$top") ?? 10), this.maxSyncItems);
+    const contacts = this.getContacts().filter(
+      contact =>
+        contact.parentFolderId == folderId && contact.id != this.omitContactOnce
+    );
+    const response = { value: contacts.slice(start, end) };
+    if (end < contacts.length) {
+      params.set("$skip", end);
+      response["@odata.nextLink"] =
+        `http://127.0.0.1:${this.port}/v1.0/users/${userId}${path}?${params}`;
+    } else {
+      this.omitContactOnce = null;
+    }
+    return ok(response);
   }
 
   /**
@@ -513,6 +716,17 @@ export class GraphServer extends MockServer {
     );
     if (eventResponse) {
       return eventResponse;
+    }
+
+    const contactResponse = this.#handleContactRequest(
+      requestMethod,
+      userId,
+      operationPath,
+      resourceQuery,
+      requestBody
+    );
+    if (contactResponse) {
+      return contactResponse;
     }
 
     switch (requestMethod) {

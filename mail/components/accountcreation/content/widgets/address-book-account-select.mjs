@@ -38,6 +38,8 @@ class AddressBookAccountSelect extends AccountHubStep {
    *  account.
    * @property {number} existingAddressBookCount - Already synced address books
    *  count.
+   * @property {boolean} [needsSignIn] - If the user has to sign in again before
+   *  the address books can be found.
    */
 
   /**
@@ -83,19 +85,28 @@ class AddressBookAccountSelect extends AccountHubStep {
 
       const counter = document.createElement("span");
       counter.classList.add("account-address-book-count");
-      this.l10n.setAttributes(
-        counter,
-        "account-hub-account-address-book-count",
-        {
-          synced: abAccount.existingAddressBookCount,
-          available:
-            abAccount.addressBooks.length - abAccount.existingAddressBookCount,
-          total: abAccount.addressBooks.length,
-        }
-      );
+      if (abAccount.needsSignIn) {
+        this.l10n.setAttributes(
+          counter,
+          "account-hub-address-book-account-sign-in"
+        );
+      } else {
+        this.l10n.setAttributes(
+          counter,
+          "account-hub-account-address-book-count",
+          {
+            synced: abAccount.existingAddressBookCount,
+            available:
+              abAccount.addressBooks.length -
+              abAccount.existingAddressBookCount,
+            total: abAccount.addressBooks.length,
+          }
+        );
+      }
       button.appendChild(counter);
 
       button.disabled =
+        !abAccount.needsSignIn &&
         abAccount.addressBooks.length === abAccount.existingAddressBookCount;
       buttons.push(button);
     }

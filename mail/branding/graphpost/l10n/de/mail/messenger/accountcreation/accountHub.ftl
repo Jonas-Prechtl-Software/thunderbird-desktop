@@ -9,3 +9,6 @@
 account-hub-exchange-type-existing-connection = Anmeldung eines vorhandenen Kontos wiederverwenden
 account-hub-exchange-type-existing-connection-none =
     .label = Benutzernamen eingeben
+account-hub-address-book-sign-in-required = Anmelden, um Ihre Adressbücher zu finden
+account-hub-address-book-account-sign-in = Anmelden
+    .title = Anmelden, um die Adressbücher dieses Kontos zu finden

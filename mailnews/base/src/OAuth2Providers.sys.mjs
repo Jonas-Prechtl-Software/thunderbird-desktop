@@ -71,6 +71,10 @@ const GRAPH_SCOPES = {
   calendar:
     "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Calendars.ReadWrite.Shared",
 
+  // The same for the contacts of these mailboxes.
+  addressbook:
+    "https://graph.microsoft.com/Contacts.ReadWrite https://graph.microsoft.com/Contacts.ReadWrite.Shared",
+
   // The `offline_access` scope instructs the Microsoft backend to provide a
   // refresh token, which we can then store and avoid needing to trigger a new
   // interactive flow at each startup. See

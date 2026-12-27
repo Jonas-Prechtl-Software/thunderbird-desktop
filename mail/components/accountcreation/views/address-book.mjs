@@ -64,6 +64,8 @@ class AccountHubAddressBook extends HTMLElement {
    * @property {foundBook[]} addressBooks - A address books linked to the user account.
    * @property {number} existingAddressBookCount - Already synced address books
    *  count.
+   * @property {boolean} [needsSignIn] - If the user has to sign in again before
+   *  the address books can be found.
    */
 
   /**
@@ -269,14 +271,17 @@ class AccountHubAddressBook extends HTMLElement {
         }
 
         if (this.#currentState === "accountSelectSubview") {
-          this.#states.syncAddressBooksSubview.previousStep =
-            this.#currentState;
-          await this.#initUI("syncAddressBooksSubview");
           const account = this.#accounts.find(
             addressBookAccount =>
               addressBookAccount.account.incomingServer.username ===
               event.submitter.value
           );
+          if (account.needsSignIn && !(await this.#signIn(account))) {
+            break;
+          }
+          this.#states.syncAddressBooksSubview.previousStep =
+            this.#currentState;
+          await this.#initUI("syncAddressBooksSubview");
           this.#currentSubview.setState(account.addressBooks);
           break;
         }
@@ -578,6 +583,55 @@ class AccountHubAddressBook extends HTMLElement {
       });
     } finally {
       this.#footer.disabled = false;
+      this.#footer.toggleBackDisabled(false);
+      this.classList.remove("busy");
+    }
+  }
+
+  /**
+   * Asks the user to sign in to an account again, and gets the address books
+   * of the account afterwards. Shows a notification if that fails.
+   *
+   * @param {AddressBookAccounts} account - The account to update.
+   * @returns {Promise<boolean>} If there are address books to select.
+   */
+  async #signIn(account) {
+    this.classList.add("busy");
+    this.#footer.toggleBackDisabled(true);
+    this.#currentSubview.showNotification({
+      fluentTitleId: "address-book-finding-remote-address-books",
+      type: "info",
+    });
+    try {
+      const books =
+        await lazy.RemoteAddressBookUtils.getAddressBooksForGraphServer(
+          account.account.incomingServer,
+          true
+        );
+      account.addressBooks = books;
+      account.existingAddressBookCount = books.filter(
+        book => book.existing
+      ).length;
+      account.needsSignIn = false;
+      // Going back from the next step shows the number of address books.
+      this.#currentSubview.setState(this.#accounts);
+      this.#currentSubview.clearNotifications();
+      if (books.length === account.existingAddressBookCount) {
+        this.#currentSubview.showNotification({
+          fluentTitleId: "account-hub-no-address-books",
+          type: "info",
+        });
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.#currentSubview.showNotification({
+        fluentTitleId: "address-book-carddav-connection-error",
+        error,
+        type: "error",
+      });
+      return false;
+    } finally {
       this.#footer.toggleBackDisabled(false);
       this.classList.remove("busy");
     }

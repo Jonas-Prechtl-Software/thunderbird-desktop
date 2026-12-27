@@ -35,8 +35,8 @@ ChromeUtils.defineESModuleGetters(this, {
   AddrBookUtils: "resource:///modules/AddrBookUtils.sys.mjs",
   CalAttendee: "resource:///modules/CalAttendee.sys.mjs",
   CalMetronome: "resource:///modules/CalMetronome.sys.mjs",
-  CardDAVDirectory: "resource:///modules/CardDAVDirectory.sys.mjs",
   GlodaMsgSearcher: "resource:///modules/gloda/GlodaMsgSearcher.sys.mjs",
+  SQLiteDirectory: "resource:///modules/SQLiteDirectory.sys.mjs",
   UIDensity: "resource:///modules/UIDensity.sys.mjs",
   UIFontSize: "resource:///modules/UIFontSize.sys.mjs",
   VCardProperties: "resource:///modules/VCardUtils.sys.mjs",
@@ -614,6 +614,14 @@ customElements.whenDefined("tree-listbox").then(() => {
       if (book.dirType == Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE) {
         row.classList.add("carddav");
       }
+      if (
+        [
+          Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE,
+          Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE,
+        ].includes(book.dirType)
+      ) {
+        row.classList.add("synchronized");
+      }
       row.dataset.uid = book.UID;
       row._book = book;
       row.querySelector("span").textContent = book.dirName;
@@ -703,20 +711,20 @@ customElements.whenDefined("tree-listbox").then(() => {
     }
 
     /**
-     * Synchronize the selected address book. (CardDAV only.)
+     * Synchronize the selected address book. (CardDAV and Graph only.)
      *
      * @param {HTMLLIElement} [row] - The address book row to synchronize.
      */
     synchronizeSelected(row = this.getRowAtIndex(this.selectedIndex)) {
-      if (!row.classList.contains("carddav")) {
+      if (!row.classList.contains("synchronized")) {
         throw new Components.Exception(
-          "Attempting to synchronize a non-CardDAV book.",
+          "Attempting to synchronize a local book.",
           Cr.NS_ERROR_UNEXPECTED
         );
       }
 
       let directory = MailServices.ab.getDirectoryFromUID(row.dataset.uid);
-      directory = CardDAVDirectory.forFile(directory.fileName);
+      directory = SQLiteDirectory.forFile(directory.fileName);
       directory.syncWithServer().then(() => {
         updateAddressBookCount();
       });
@@ -784,6 +792,7 @@ customElements.whenDefined("tree-listbox").then(() => {
         if (
           [
             Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE,
+            Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE,
             Ci.nsIAbManager.LDAP_DIRECTORY_TYPE,
           ].includes(row._book.dirType)
         ) {
@@ -1113,14 +1122,14 @@ customElements.whenDefined("tree-listbox").then(() => {
         newContactItem.disabled = book.readOnly;
         newListItem.disabled = book.readOnly || !book.supportsMailingLists;
 
-        synchronizeItem.hidden = !row.classList.contains("carddav");
+        synchronizeItem.hidden = !row.classList.contains("synchronized");
         exportItem.hidden = row.classList.contains("remote");
 
         deleteItem.disabled = row.classList.contains("noDelete");
-        deleteItem.hidden = row.classList.contains("carddav");
+        deleteItem.hidden = row.classList.contains("synchronized");
 
         removeItem.disabled = row.classList.contains("noDelete");
-        removeItem.hidden = !row.classList.contains("carddav");
+        removeItem.hidden = !row.classList.contains("synchronized");
 
         const directory = row._book || row._list;
         isDefault =

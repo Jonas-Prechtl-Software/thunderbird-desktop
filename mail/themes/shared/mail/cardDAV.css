@@ -68,7 +68,7 @@
   align-items: baseline;
 }
 
-.input-container {
+.input-container:not([hidden]) {
   display: flex;
 
   & > * {

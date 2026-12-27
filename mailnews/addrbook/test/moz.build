@@ -10,4 +10,5 @@ TESTING_JS_MODULES += [
 XPCSHELL_TESTS_MANIFESTS += [
     "unit/xpcshell.toml",
     "unit/xpcshell_cardDAV.toml",
+    "unit/xpcshell_graph.toml",
 ]

@@ -6,7 +6,7 @@
 
 <p align="center">
   Thunderbird für Microsoft 365: Shared Mailboxes ohne eigenes Passwort,<br>
-  Outlook-Kalender mit Schreibzugriff und vier wählbare Designs.
+  Outlook-Kalender und Kontakte mit Schreibzugriff, vier wählbare Designs.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 GraphPost O365 basiert auf dem Quellcode von [Mozilla Thunderbird](https://github.com/thunderbird/thunderbird-desktop) und spricht mit Microsoft 365 über die Microsoft-Graph-API. Die übrigen Funktionen von Thunderbird sind weiterhin enthalten.
 
 > [!WARNING]
-> GraphPost O365 ist eine **Vorabversion** auf Basis des Thunderbird-Entwicklungszweigs (163.0a1). Die Programme sind nicht signiert und aktualisieren sich nicht automatisch. Einrichtung und Versand aus einer Shared Mailbox sind noch nicht mit einem echten Microsoft-365-Tenant getestet.
+> GraphPost O365 ist eine **Vorabversion** auf Basis des Thunderbird-Entwicklungszweigs (163.0a1). Die Programme sind nicht signiert und aktualisieren sich nicht automatisch. Der Versand aus einer Shared Mailbox ist noch nicht mit einem echten Microsoft-365-Tenant getestet.
 
 ## Was GraphPost anders macht
 
@@ -32,6 +32,7 @@ Verglichen mit dem Thunderbird-Entwicklungszweig vom 27.12.2026 (164.0a1):
 | **Shared Mailbox über Graph** | möglich | möglich, **mit der Anmeldung eines vorhandenen Kontos** |
 | **Graph-Termine ändern und löschen** | nein | ja |
 | **Serientermine aus Graph** | nein | ja, mit Ausnahmen und abgesagten Terminen |
+| **Outlook-Kontakte aus Graph** | nein | ja, mit Anlegen, Ändern und Löschen, auch aus Shared Mailboxes |
 | **Designs für das Hauptfenster** | ein Aussehen | Slate, Graphite, Paper und Klassisch |
 | **Profil** | Thunderbird-Profil | eigenes Profil, parallel zu Thunderbird nutzbar |
 
@@ -47,6 +48,21 @@ Ein freigegebenes Postfach wie `info@firma.example` hat in der Regel kein eigene
 - Fehlt die Berechtigung für den Kalender, fragt GraphPost beim Hinzufügen nach einer neuen Anmeldung. E-Mail funktioniert währenddessen weiter.
 
 ![Wochenansicht des Kalenders mit Beispielterminen](mail/branding/graphpost/readme/calendar-week.png)
+
+### Outlook-Kontakte
+
+- Kontakte aus dem eigenen Postfach und aus Shared Mailboxes, jeder Kontaktordner als eigenes Adressbuch
+- Kontakte anlegen, ändern und löschen, auch offline: Änderungen werden später nachgesendet
+- Wurde ein Kontakt gleichzeitig in Outlook geändert, führt GraphPost beide Änderungen Feld für Feld zusammen
+- Automatischer Abgleich alle 30 Minuten oder jederzeit über das Kontextmenü des Adressbuchs
+
+So richtest du sie ein:
+
+1. Öffne das Adressbuch, klicke auf **+** und wähle die Synchronisation der bestehenden Konten.
+2. Wähle das Postfach aus. Steht dort „Anmelden“, fehlt noch die Berechtigung für Kontakte. Melde dich dann einmal neu an.
+3. Hake die gewünschten Ordner an.
+
+Je nach Einstellung des Microsoft-365-Tenants muss ein Administrator den Berechtigungen `Contacts.ReadWrite` und `Contacts.ReadWrite.Shared` zustimmen. Kontaktfotos, Verteilerlisten, Faxnummern und eigene Felder werden nicht abgeglichen.
 
 ## Shared Mailbox einrichten
 

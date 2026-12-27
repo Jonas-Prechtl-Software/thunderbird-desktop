@@ -20,7 +20,7 @@ const URI_REGEXP = /^([\w-]+):\/\/([\w\.-]*)([/:].*|$)/;
 let store = null;
 
 /** Valid address book types. This differs by operating system. */
-const types = ["jsaddrbook", "jscarddav", "moz-abldapdirectory"];
+const types = ["jsaddrbook", "jscarddav", "jsgraph", "moz-abldapdirectory"];
 if (AppConstants.platform == "macosx") {
   types.push("moz-abosxdirectory");
 } else if (AppConstants.platform == "win") {
@@ -158,6 +158,12 @@ function ensureInitialized() {
               createDirectoryObject(uri, true);
             }
             break;
+          case Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE:
+            if (fileName) {
+              const uri = `jsgraph://${fileName}`;
+              createDirectoryObject(uri, true);
+            }
+            break;
         }
       }
     } catch (ex) {
@@ -279,7 +285,7 @@ AddrBookManager.prototype = {
           `No ${scheme} directory for uri=${uri}`,
           Cr.NS_ERROR_UNEXPECTED
         );
-      } else if (scheme == "jscarddav") {
+      } else if (["jscarddav", "jsgraph"].includes(scheme)) {
         throw Components.Exception(
           `No ${scheme} directory for uri=${uri}`,
           Cr.NS_ERROR_UNEXPECTED
@@ -429,7 +435,8 @@ AddrBookManager.prototype = {
         break;
       }
       case Ci.nsIAbManager.JS_DIRECTORY_TYPE:
-      case Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE: {
+      case Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE:
+      case Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE: {
         const file = Services.dirsvc.get("ProfD", Ci.nsIFile);
         file.append("abook.sqlite");
         file.createUnique(Ci.nsIFile.NORMAL_FILE_TYPE, 0o644);
@@ -442,10 +449,11 @@ AddrBookManager.prototype = {
           Services.prefs.setStringPref(`${prefName}.uid`, uid);
         }
 
-        const scheme =
-          type == Ci.nsIAbManager.JS_DIRECTORY_TYPE
-            ? "jsaddrbook"
-            : "jscarddav";
+        const scheme = {
+          [Ci.nsIAbManager.JS_DIRECTORY_TYPE]: "jsaddrbook",
+          [Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE]: "jscarddav",
+          [Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE]: "jsgraph",
+        }[type];
         uri = `${scheme}://${file.leafName}`;
         const dir = createDirectoryObject(uri, true);
         updateSortedDirectoryList();

@@ -142,7 +142,8 @@ OAuth2Module.prototype = {
     this._hostname = hostname;
 
     // Look for an existing `OAuth2` object with the same issuer, endpoint,
-    // username, and scope.
+    // username, and scope. There can be several of them. Prefer one which has
+    // all wanted scopes, not only the required ones.
     for (const weakRef of oAuth2Objects) {
       const oauth = weakRef.deref();
       if (!oauth) {
@@ -159,7 +160,9 @@ OAuth2Module.prototype = {
           `Found existing OAuth2 object for ${this._username} at ${issuer}`
         );
         this._oauth = oauth;
-        break;
+        if (this.hasAllScopes) {
+          break;
+        }
       }
     }
     if (!this._oauth) {
@@ -202,11 +205,13 @@ OAuth2Module.prototype = {
   /**
    * Get a refresh token that matches this object from the login manager, if
    * one exists. May set `this._scope` if the scope of the token is wider than
-   * `this._requiredScopes`.
+   * `this._requiredScopes`. Prefers a token with all of the wanted scopes.
    *
    * @returns {string} - A refresh token, or an empty string.
    */
   async getRefreshToken() {
+    const allScopes = scopeSet(this._allScopes);
+    let refreshToken = "";
     for (const login of await Services.logins.searchLoginsAsync({
       origin: this._loginOrigin,
     })) {
@@ -214,12 +219,20 @@ OAuth2Module.prototype = {
         continue;
       }
 
-      if (scopeSet(login.httpRealm).isSupersetOf(this._requiredScopes)) {
+      const loginScopes = scopeSet(login.httpRealm);
+      if (!loginScopes.isSupersetOf(this._requiredScopes)) {
+        continue;
+      }
+      const hasAllScopes = loginScopes.isSupersetOf(allScopes);
+      if (!refreshToken || hasAllScopes) {
         this._scope = login.httpRealm;
-        return login.password;
+        refreshToken = login.password;
+      }
+      if (hasAllScopes) {
+        break;
       }
     }
-    return "";
+    return refreshToken;
   },
   /**
    * Set the refresh token in the login manager, modifying any existing logins
@@ -241,6 +254,10 @@ OAuth2Module.prototype = {
       origin: this._loginOrigin,
     });
     let didChangePassword = false;
+    // There can be only one login for the same username and scope.
+    let hasLoginForScope = logins.some(
+      login => login.username == this._username && login.httpRealm == scope
+    );
     for (const login of logins) {
       if (login.username != this._username) {
         continue;
@@ -250,6 +267,13 @@ OAuth2Module.prototype = {
 
       const loginScopes = scopeSet(login.httpRealm);
       if (grantedScopes.isSupersetOf(loginScopes) && token) {
+        if (hasLoginForScope && grantedScopes.size > loginScopes.size) {
+          log.debug(
+            `Removing obsolete token for ${this._username} at ${this._loginOrigin} with scope "${login.httpRealm}"`
+          );
+          await Services.logins.removeLoginAsync(login);
+          continue;
+        }
         const propBag = Cc["@mozilla.org/hash-property-bag;1"].createInstance(
           Ci.nsIWritablePropertyBag
         );
@@ -262,6 +286,7 @@ OAuth2Module.prototype = {
         if (grantedScopes.size > loginScopes.size) {
           // ... and the scopes...
           propBag.setProperty("httpRealm", scope);
+          hasLoginForScope = true;
           updated = true;
         }
         if (updated) {
@@ -343,8 +368,18 @@ OAuth2Module.prototype = {
     this._fetchAccessToken(listener, true, false);
   },
 
+  /**
+   * Whether the current sign-in covers all scopes of the account, so that
+   * `getAccessTokenWithAllScopes` doesn't ask the user to sign in again.
+   *
+   * @type {boolean}
+   */
+  get hasAllScopes() {
+    return scopeSet(this._oauth.scope).isSupersetOf(scopeSet(this._allScopes));
+  },
+
   getAccessTokenWithAllScopes(listener) {
-    if (scopeSet(this._oauth.scope).isSupersetOf(scopeSet(this._allScopes))) {
+    if (this.hasAllScopes) {
       this._fetchAccessToken(listener, true, false);
       return;
     }
@@ -418,12 +453,31 @@ OAuth2Module.prototype = {
       return null;
     }
 
-    // Hand the new token to the shared object, so that every user of it (and
-    // every module created later) gets the wider token.
-    this._oauth.scope = request.scope;
-    this._oauth.refreshToken = request.refreshToken;
-    this._oauth.accessToken = request.accessToken;
-    this._oauth.tokenExpires = request.tokenExpires;
+    // A request made with the old token would replace the new one when it
+    // completes, e.g. if mail is synchronized meanwhile.
+    await pendingRequests.get(`${this._loginOrigin}/${this._username}`);
+
+    // Hand the new token to all objects for this account, so that every user
+    // of them (and every module created later) gets the wider token.
+    const newScopes = scopeSet(request.scope);
+    const oauths = new Set([this._oauth]);
+    for (const weakRef of oAuth2Objects) {
+      const oauth = weakRef.deref();
+      if (
+        oauth?.loginOrigin == this._loginOrigin &&
+        oauth.authorizationEndpoint == request.authorizationEndpoint &&
+        oauth.username == this._username &&
+        newScopes.isSupersetOf(scopeSet(oauth.scope))
+      ) {
+        oauths.add(oauth);
+      }
+    }
+    for (const oauth of oauths) {
+      oauth.scope = request.scope;
+      oauth.refreshToken = request.refreshToken;
+      oauth.accessToken = request.accessToken;
+      oauth.tokenExpires = request.tokenExpires;
+    }
     await this.setRefreshToken(request.refreshToken);
     this._scope = request.scope;
     return request.accessToken;

@@ -41,6 +41,8 @@ class AddressBookOptionSelect extends AccountHubStep {
    *  account.
    * @property {number} existingAddressBookCount - Already synced address books
    *  count.
+   * @property {boolean} [needsSignIn] - If the user has to sign in again before
+   *  the address books can be found.
    */
 
   /**
@@ -72,9 +74,17 @@ class AddressBookOptionSelect extends AccountHubStep {
       { count: 0, existing: 0 }
     );
 
+    const needsSignIn = accounts.some(account => account.needsSignIn);
     syncAccountsOption.disabled =
-      accounts.length === 0 ||
-      addressBookCounts.count === addressBookCounts.existing;
+      !needsSignIn && addressBookCounts.count === addressBookCounts.existing;
+
+    if (needsSignIn && addressBookCounts.count === addressBookCounts.existing) {
+      this.l10n.setAttributes(
+        syncAccountsData,
+        "account-hub-address-book-sign-in-required"
+      );
+      return;
+    }
 
     this.l10n.setAttributes(
       syncAccountsData,
