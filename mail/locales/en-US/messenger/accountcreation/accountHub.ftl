@@ -371,6 +371,14 @@ account-hub-address-book-sync-books-data =
         *[other] { $addressBooks } address books available
   }
 
+# Shown instead of the number of available address books, if the user has to
+# sign in to an account again before its address books can be found.
+account-hub-address-book-sign-in-required = Sign in to find your address books
+
+# Shown next to an account instead of the number of its address books.
+account-hub-address-book-account-sign-in = Sign in
+    .title = Sign in to find the address books of this account
+
 address-book-sync-existing-description = Retrieving existing accounts…
 
 account-hub-select-address-book-account = Select an account with Address books

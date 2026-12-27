@@ -2195,6 +2195,21 @@ class AccountHubEmail extends HTMLElement {
    * @returns {Array} - The address books associated with the account.
    */
   async #getAddressBooks(hostnames, password) {
+    if (this.#currentConfig.incoming.type == "graph") {
+      try {
+        return await lazy.RemoteAddressBookUtils.getAddressBooksForGraphServer(
+          this.#account.incomingServer,
+          false
+        );
+      } catch (error) {
+        gAccountSetupLogger.debug(
+          `Found no address books for ${this.#email}.`,
+          error
+        );
+        return [];
+      }
+    }
+
     // Bail out if the CardDAV scope wasn't granted.
     if (this.#currentConfig.incoming.auth == Ci.nsMsgAuthMethod.OAuth2) {
       const oAuth2 = new lazy.OAuth2Module();

@@ -5,6 +5,7 @@
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   CardDAVUtils: "resource:///modules/CardDAVUtils.sys.mjs",
+  GraphDirectory: "resource:///modules/GraphDirectory.sys.mjs",
   MailServices: "resource:///modules/MailServices.sys.mjs",
   OAuth2Providers: "resource:///modules/OAuth2Providers.sys.mjs",
 });
@@ -88,6 +89,8 @@ const existingCardDAVBooks = {
  * @property {foundBook} addressBooks - An address book linked to the user account.
  * @property {number} existingAddressBookCount - Already synced address books
  *  count.
+ * @property {boolean} [needsSignIn] - If the user has to sign in again before
+ *  the address books can be found. The list of address books is empty then.
  */
 
 /**
@@ -114,6 +117,23 @@ export const RemoteAddressBookUtils = {
           ["none", "rss", "nntp", "im"].includes(account.incomingServer.type)
         ) {
           return null;
+        }
+        if (account.incomingServer.type == "graph") {
+          // Don't open a sign-in window here, only when the user selects the
+          // account.
+          const graphBooks = await lazy.GraphDirectory.detectAddressBooks(
+            account.incomingServer
+          );
+          if (graphBooks && !graphBooks.length) {
+            return null;
+          }
+          return {
+            account,
+            addressBooks: graphBooks ?? [],
+            existingAddressBookCount:
+              graphBooks?.filter(book => book.existing).length ?? 0,
+            needsSignIn: !graphBooks,
+          };
         }
         // If auth method is OAuth, and CardDAV scope wasn't granted, bail out.
         if (account.incomingServer.authMethod === Ci.nsMsgAuthMethod.OAuth2) {
@@ -172,6 +192,20 @@ export const RemoteAddressBookUtils = {
         return result.status == "fulfilled" && result.value;
       })
       .map(result => result.value);
+  },
+
+  /**
+   * Find the contact folders of a Microsoft 365 account.
+   *
+   * @param {nsIMsgIncomingServer} server
+   * @param {boolean} mayPrompt - If the user may be asked to sign in again.
+   * @returns {foundBook[]} The address books, or an empty array if the user
+   *   has to sign in again but may not be asked.
+   */
+  async getAddressBooksForGraphServer(server, mayPrompt) {
+    return (
+      (await lazy.GraphDirectory.detectAddressBooks(server, mayPrompt)) ?? []
+    );
   },
 
   /**
