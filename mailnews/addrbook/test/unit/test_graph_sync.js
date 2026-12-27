@@ -260,19 +260,51 @@ add_task(async function test_offline() {
   Assert.equal(directory.childCardCount, count);
 });
 
-add_task(async function test_expiredDeltaToken() {
+add_task(async function test_incompleteList() {
   const { UID } = findCard(directory, "Contact 10");
+  graphServer.omitContactOnce = "c10";
   graphServer.deleteContact("c11");
-  graphServer.invalidateNextDeltaTokens = 1;
   const count = directory.childCardCount;
   await directory.syncWithServer();
   Assert.equal(directory.childCardCount, count - 1);
   Assert.ok(!findCard(directory, "Contact 11"));
-  Assert.equal(
-    findCard(directory, "Contact 10").UID,
-    UID,
-    "cards should not be replaced"
+  Assert.equal(findCard(directory, "Contact 10")?.UID, UID);
+  Assert.deepEqual(takeWrites(), []);
+});
+
+add_task(async function test_onlyRequestsChanges() {
+  await directory.syncWithServer();
+  takeWrites();
+  await directory.syncWithServer();
+  Assert.equal(graphServer.contactRequests.length, 1);
+
+  graphServer.setContact("c10", { mobilePhone: "10" });
+  await directory.syncWithServer();
+  Assert.deepEqual(
+    graphServer.contactRequests.slice(2).map(request => request.path),
+    ["/contacts/c10"]
   );
+
+  info("Change many contacts, and add more than fit on a page.");
+  for (let i = 0; i < 250; i++) {
+    graphServer.setContact(`many${i}`, {
+      parentFolderId: "default=",
+      displayName: `Many ${i}`,
+    });
+  }
+  graphServer.setContact("c10", { mobilePhone: "11" });
+  const count = directory.childCardCount;
+  await directory.syncWithServer();
+  Assert.equal(directory.childCardCount, count + 250);
+  Assert.equal(
+    findCard(directory, "Contact 10").vCardProperties.getFirstValue("tel"),
+    "11"
+  );
+  for (let i = 0; i < 250; i++) {
+    graphServer.deleteContact(`many${i}`);
+  }
+  await directory.syncWithServer();
+  Assert.equal(directory.childCardCount, count);
   Assert.deepEqual(takeWrites(), []);
 });
 

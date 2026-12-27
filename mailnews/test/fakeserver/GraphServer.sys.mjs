@@ -160,12 +160,19 @@ export class GraphServer extends MockServer {
   #contactsById = new Map();
 
   /**
-   * All changes to contacts, oldest first. The position in this list is the
-   * delta token.
+   * The number of changes to contacts, for their versions and IDs.
    *
-   * @type {{kind: string, id: string, parentId: string}[]}
+   * @type {integer}
    */
-  #contactChanges = [];
+  #contactChangeCount = 0;
+
+  /**
+   * The ID of a contact to leave out of the next list of contacts, as if it
+   * had moved between pages.
+   *
+   * @type {?string}
+   */
+  omitContactOnce = null;
 
   /**
    * The method, path and parsed body of all requests for contacts.
@@ -372,15 +379,13 @@ export class GraphServer extends MockServer {
    * @returns {object} The Graph JSON of the contact.
    */
   setContact(id, properties) {
-    const kind = this.#contactsById.has(id) ? "update" : "create";
     const contact = {
       ...this.#contactsById.get(id),
       ...properties,
       id,
-      "@odata.etag": `W/"${this.#contactChanges.length + 1}"`,
+      "@odata.etag": `W/"${++this.#contactChangeCount}"`,
     };
     this.#contactsById.set(id, contact);
-    this.#contactChanges.push({ kind, id, parentId: contact.parentFolderId });
     return contact;
   }
 
@@ -403,16 +408,13 @@ export class GraphServer extends MockServer {
    * @param {string} id
    */
   deleteContact(id) {
-    const { parentFolderId } = this.#contactsById.get(id);
     this.#contactsById.delete(id);
-    this.#contactChanges.push({ kind: "delete", id, parentId: parentFolderId });
   }
 
   /**
    * Handle requests for contacts and contact folders.
    *
    * @param {string} method
-   * @param {Map<string, string>} headers
    * @param {string} userId
    * @param {string} path - The path without the user.
    * @param {string} query
@@ -420,7 +422,7 @@ export class GraphServer extends MockServer {
    * @returns {?HttpResponseData} The response, or null if the request is not
    *   for contacts.
    */
-  #handleContactRequest(method, headers, userId, path, query, requestBody) {
+  #handleContactRequest(method, userId, path, query, requestBody) {
     if (!/^\/contact(s|Folders)(\/|$)/.test(path)) {
       return null;
     }
@@ -483,41 +485,29 @@ export class GraphServer extends MockServer {
       return listFolders(folderId);
     }
     if (method == "POST") {
-      const id = `created-contact-${this.#contactChanges.length}=`;
+      const id = `created-contact-${this.#contactChangeCount}=`;
       return ok(
         this.setContact(id, { ...body, parentFolderId: folderId }),
         201
       );
     }
-    return ok(
-      this.#handleDeltaRequest(headers, folderId, query, {
-        odataType: "contact",
-        itemToJSON: (_parentId, id) => this.getContact(id),
-        getChanges: (offset, parentId, maxItems) => {
-          // Only report the last change of each contact.
-          const last = new Map(
-            this.#contactChanges.map((change, i) => [change.id, i])
-          );
-          const changes = this.#contactChanges
-            .map((change, i) => [change, i])
-            .filter(
-              ([change, i]) =>
-                i >= offset &&
-                change.parentId == parentId &&
-                last.get(change.id) == i
-            );
-          const hasMore = changes.length > maxItems;
-          return {
-            changes: changes.slice(0, maxItems).map(([change]) => change),
-            hasMore,
-            nextOffset: hasMore
-              ? changes[maxItems][1]
-              : this.#contactChanges.length,
-          };
-        },
-        deltaPath: `/users/${userId}/contactFolders/${encodeURIComponent(folderId)}/contacts/delta`,
-      })
+    const params = new URLSearchParams(query);
+    const start = Number(params.get("$skip") ?? 0);
+    const end =
+      start + Math.min(Number(params.get("$top") ?? 10), this.maxSyncItems);
+    const contacts = this.getContacts().filter(
+      contact =>
+        contact.parentFolderId == folderId && contact.id != this.omitContactOnce
     );
+    const response = { value: contacts.slice(start, end) };
+    if (end < contacts.length) {
+      params.set("$skip", end);
+      response["@odata.nextLink"] =
+        `http://127.0.0.1:${this.port}/v1.0/users/${userId}${path}?${params}`;
+    } else {
+      this.omitContactOnce = null;
+    }
+    return ok(response);
   }
 
   /**
@@ -730,7 +720,6 @@ export class GraphServer extends MockServer {
 
     const contactResponse = this.#handleContactRequest(
       requestMethod,
-      requestHeaders,
       userId,
       operationPath,
       resourceQuery,

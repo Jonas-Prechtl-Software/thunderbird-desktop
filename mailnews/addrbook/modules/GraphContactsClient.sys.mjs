@@ -50,20 +50,6 @@ export class GraphRequestError extends Error {
       ![401, 429].includes(this.status)
     );
   }
-
-  /**
-   * Whether the server doesn't know the delta token any more.
-   *
-   * @type {boolean}
-   */
-  get isTokenExpired() {
-    return (
-      this.status == 410 ||
-      ["resyncRequired", "syncStateNotFound"].some(
-        code => code.toLowerCase() == this.code.toLowerCase()
-      )
-    );
-  }
 }
 
 /**
@@ -179,7 +165,7 @@ export class GraphContactsClient {
       const headers = {
         Authorization: await this.#getAuthorization(),
         // Immutable IDs don't change if a contact is moved to another folder.
-        Prefer: 'IdType="ImmutableId", odata.maxpagesize=100',
+        Prefer: 'IdType="ImmutableId"',
       };
       if (body) {
         headers["Content-Type"] = "application/json";

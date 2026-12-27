@@ -36,6 +36,13 @@ const SYNC_PROPERTIES = ["_etag", "_graphId", "_graphBase", "_graphPending"];
 /** Bigger numbers of new cards are added without individual notifications. */
 const MAX_SINGLE_ADDITIONS = 25;
 
+/** Bigger numbers of changed contacts are requested as a list. */
+const MAX_SINGLE_REQUESTS = 20;
+
+/** The page sizes when requesting only the versions, or whole contacts. */
+const VERSIONS_PAGE_SIZE = 500;
+const CONTACTS_PAGE_SIZE = 100;
+
 const START_DELAY_MS = 30000;
 const DEFAULT_SYNC_INTERVAL_MIN = 30;
 
@@ -369,11 +376,7 @@ export class GraphDirectory extends SQLiteDirectory {
     const path = `contacts/${encodeURIComponent(id)}`;
     try {
       if (!id) {
-        contact = await this.#request(
-          "POST",
-          `contactFolders/${encodeURIComponent(this.#folderId)}/contacts`,
-          body
-        );
+        contact = await this.#request("POST", this.#contactsPath, body);
       } else if (Object.keys(body).length) {
         contact = await this.#request("PATCH", path, body);
       }
@@ -402,65 +405,92 @@ export class GraphDirectory extends SQLiteDirectory {
 
   /**
    * Gets the changes since the last synchronization from the server.
+   *
+   * This compares the versions of all contacts. Delta queries would need less
+   * data, but they are not reliable for contacts: for some folders, they only
+   * return a part of the contacts and claim to be complete.
    */
   async #pull() {
-    const deltaLink = this.getStringValue("graph.deltaLink", "");
-    if (deltaLink) {
-      try {
-        await this.#pullFrom(deltaLink);
-        return;
-      } catch (ex) {
-        if (!ex.isTokenExpired) {
-          throw ex;
-        }
-        log.warn("The server needs a full synchronization.");
-        this.setStringValue("graph.deltaLink", "");
+    const etags = await this.#getServerEtags();
+
+    const localEtags = new Map();
+    for (const [, properties] of this.cards) {
+      if (properties.has("_graphId")) {
+        localEtags.set(properties.get("_graphId"), properties.get("_etag"));
       }
     }
 
-    const seenIds = await this.#pullFrom(
-      `contactFolders/${encodeURIComponent(this.#folderId)}/contacts/delta` +
-        `?$select=${lazy.GraphContactUtils.PROPERTIES.join(",")}`
-    );
-    // Without a delta link the server only names the contacts that exist.
-    this.#removeCards(id => !seenIds.has(id));
+    if ([...localEtags.keys()].some(id => !etags.has(id))) {
+      // Contacts can move between pages while these are requested, so be sure
+      // that a contact is really gone.
+      const secondEtags = await this.#getServerEtags();
+      this.#removeCards(
+        id => localEtags.has(id) && !etags.has(id) && !secondEtags.has(id)
+      );
+    }
+
+    const changedIds = [...etags]
+      .filter(([id, etag]) => !etag || localEtags.get(id) != etag)
+      .map(([id]) => id);
+    const select = `$select=${lazy.GraphContactUtils.PROPERTIES.join(",")}`;
+    if (changedIds.length > MAX_SINGLE_REQUESTS) {
+      await this.#forEachPage(
+        `${this.#contactsPath}?${select}&$top=${CONTACTS_PAGE_SIZE}`,
+        contacts => this.#storeContacts(contacts)
+      );
+      return;
+    }
+
+    const contacts = [];
+    for (const id of changedIds) {
+      try {
+        contacts.push(
+          await this.#request(
+            "GET",
+            `contacts/${encodeURIComponent(id)}?${select}`
+          )
+        );
+      } catch (ex) {
+        // The contact may have been deleted just now.
+        if (ex.status != 404) {
+          throw ex;
+        }
+      }
+    }
+    await this.#storeContacts(contacts);
+  }
+
+  get #contactsPath() {
+    return `contactFolders/${encodeURIComponent(this.#folderId)}/contacts`;
   }
 
   /**
-   * @param {string} link - The first link to follow.
-   * @returns {Promise<Set<string>>} The IDs of all existing contacts received.
+   * @returns {Promise<Map<string, string>>} The versions of all contacts on
+   *   the server by their ID.
    */
-  async #pullFrom(link) {
-    const seenIds = new Set();
-    let deltaLink;
-    while (!deltaLink) {
-      const page = await this.#request("GET", link);
-      const removedIds = new Set();
-      const contacts = new Map();
-      for (const contact of page.value) {
-        if (contact["@removed"]) {
-          removedIds.add(contact.id);
-          contacts.delete(contact.id);
-          seenIds.delete(contact.id);
-        } else {
-          removedIds.delete(contact.id);
-          contacts.set(contact.id, contact);
-          seenIds.add(contact.id);
+  async #getServerEtags() {
+    const etags = new Map();
+    await this.#forEachPage(
+      `${this.#contactsPath}?$select=id&$top=${VERSIONS_PAGE_SIZE}`,
+      contacts => {
+        for (const contact of contacts) {
+          etags.set(contact.id, contact["@odata.etag"]);
         }
       }
-      if (removedIds.size) {
-        this.#removeCards(id => removedIds.has(id));
-      }
-      await this.#storeContacts([...contacts.values()]);
+    );
+    return etags;
+  }
 
-      deltaLink = page["@odata.deltaLink"];
+  /**
+   * @param {string} link - The first page of a list.
+   * @param {function(object[]):?Promise} callback - Called for each page.
+   */
+  async #forEachPage(link, callback) {
+    while (link) {
+      const page = await this.#request("GET", link);
+      await callback(page.value);
       link = page["@odata.nextLink"];
-      if (!deltaLink && !link) {
-        throw new Error("The server sent no link to continue with");
-      }
     }
-    this.setStringValue("graph.deltaLink", deltaLink);
-    return seenIds;
   }
 
   /**
